@@ -93,6 +93,13 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         store.edit { it[LOOK_UP_APP] = app }
     }
 
+    /** Whether a word goes to the user's own list when it is looked up. */
+    val keepWords: Flow<Boolean> = store.data.map { it[KEEP_WORDS] ?: true }.distinctUntilChanged()
+
+    suspend fun setKeepWords(on: Boolean) {
+        store.edit { it[KEEP_WORDS] = on }
+    }
+
     suspend fun setQuoteColor(color: QuoteColor) {
         store.edit { it[QUOTE_COLOR] = color.name }
     }
@@ -210,11 +217,13 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .put("scrollPages", text.scrollPages)
             .put("warmth", text.warmth)
             .put("rotation", text.rotation.name)
+            .put("keepWords", keepWords.first())
     }
 
     /** What is missing in [saved], for example because the backup is older, keeps its current value. */
     suspend fun import(saved: JSONObject) {
         AppTheme.entries.find { it.name == saved.optString("theme") }?.let { setTheme(it) }
+        if (saved.has("keepWords")) setKeepWords(saved.getBoolean("keepWords"))
         updateLibrary { now ->
             LibraryView(
                 group = LibraryGroup.entries.find { it.name == saved.optString("libraryGroup") } ?: now.group,
@@ -273,6 +282,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val GOOGLE_KEY = stringPreferencesKey("googleBooksKey")
         private val LOOK_UP_APP = stringPreferencesKey("lookUpApp")
         private val QUOTE_COLOR = stringPreferencesKey("quoteColor")
+        private val KEEP_WORDS = booleanPreferencesKey("keepWords")
         private val SEEN_VERSION = stringPreferencesKey("seenVersion")
         private val EXPECTED_VERSION = stringPreferencesKey("expectedVersion")
         private val SCROLL = booleanPreferencesKey("scroll")

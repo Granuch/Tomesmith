@@ -44,6 +44,11 @@ class BookText(private val content: BookContent) {
             .replace(SOFT_HYPHEN.toString(), "")
     }
 
+    /** The paragraph with the character [start], and where in it the words up to [end] are. Null beside of all text. */
+    suspend fun around(start: Int, end: Int): Passage? = withContext(Dispatchers.Default) {
+        blocks.find { start >= it.start && start < it.start + it.text.length }?.let { Passage(it.text, start - it.start, (end - it.start).coerceAtMost(it.text.length)) }
+    }
+
     /** The whole text as one line, without invisible hyphens, and where every sign of it comes from. */
     private val line by lazy {
         val out = StringBuilder(content.length)

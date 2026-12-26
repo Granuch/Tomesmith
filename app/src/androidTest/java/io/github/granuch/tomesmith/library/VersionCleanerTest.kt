@@ -26,6 +26,7 @@ import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.VersionKeptEntity
+import io.github.granuch.tomesmith.data.WordEntity
 import io.github.granuch.tomesmith.reader.BookOpener
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.File
@@ -118,6 +119,7 @@ class VersionCleanerTest {
         notes.add(BookmarkEntity(bookId = old, charOffset = 90, excerpt = "", createdAt = 2))
         notes.save(QuoteEntity(bookId = old, startOffset = 53, endOffset = 67, text = "bright morning", note = "Mine", createdAt = 3))
         notes.save(QuoteEntity(bookId = old, startOffset = 74, endOffset = 84, text = "dark night", note = null, createdAt = 4))
+        notes.keep(WordEntity(bookId = old, word = "to brighten", meaning = "Mine", sentence = "a bright morning", foundAt = 2, foundLength = 6, startOffset = 53, endOffset = 59, startLetter = null, endLetter = null, createdAt = 5))
 
         assertEquals(Removal.DONE, cleaner.clean(newest, listOf(old)))
         assertEquals("Without words the same part of the book has to do", listOf(115 to "bright morning\u2026", 180 to ""), notes.bookmarks(newest).first().map { it.charOffset to it.excerpt })
@@ -125,7 +127,8 @@ class VersionCleanerTest {
             listOf(listOf("bright morning", "Mine", 115, 129), listOf("dark night", null, 148, 148)),
             notes.quotes(newest).first().map { listOf(it.text, it.note, it.startOffset, it.endOffset) },
         )
-        assertEquals(0, notes.bookmarks(old).first().size + notes.quotes(old).first().size)
+        assertEquals(0, notes.bookmarks(old).first().size + notes.quotes(old).first().size + notes.wordsOf(old).size)
+        assertEquals(listOf("to brighten", "Mine", "bright", 115, 121), notes.wordsOf(newest).single().let { listOf(it.word, it.meaning, it.found, it.startOffset, it.endOffset) })
     }
 
     @Test fun aQuoteInAPdfKeepsItsWordsAndItsPage() = runBlocking {

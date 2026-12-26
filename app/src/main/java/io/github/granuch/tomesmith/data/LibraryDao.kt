@@ -103,6 +103,10 @@ interface LibraryDao {
     @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM quote q WHERE q.bookId = b.id)")
     fun quotedBooks(): Flow<List<LibraryBook>>
 
+    /** Books with words that were looked up, also those whose file is gone. */
+    @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM word w WHERE w.bookId = b.id)")
+    fun booksWithWords(): Flow<List<LibraryBook>>
+
     @Query("SELECT name, path, error FROM book_file WHERE error IS NOT NULL ORDER BY path, name")
     fun brokenFiles(): Flow<List<BrokenFile>>
 

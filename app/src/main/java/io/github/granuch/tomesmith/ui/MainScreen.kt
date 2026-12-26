@@ -92,6 +92,10 @@ import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
 import io.github.granuch.tomesmith.library.VersionsScreen
 import io.github.granuch.tomesmith.library.VersionsViewModel
+import io.github.granuch.tomesmith.library.WordScreen
+import io.github.granuch.tomesmith.library.WordViewModel
+import io.github.granuch.tomesmith.library.WordsScreen
+import io.github.granuch.tomesmith.library.WordsViewModel
 import io.github.granuch.tomesmith.library.readPicture
 import io.github.granuch.tomesmith.library.withoutData
 import io.github.granuch.tomesmith.reader.Arrival
@@ -158,6 +162,10 @@ private data class BookSearchRoute(val query: String) : NavKey
 /** The quotes of all books when [bookId] is null. */
 @Serializable
 private data class QuotesRoute(val bookId: Long? = null) : NavKey
+
+/** A word that was looked up. */
+@Serializable
+private data class WordRoute(val wordId: Long) : NavKey
 
 @Serializable
 private data class BookRoute(val bookId: Long) : NavKey
@@ -425,6 +433,14 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     )
                 }
                 entry<QuotesRoute> { route ->
+                    var words by rememberSaveable { mutableStateOf(false) }
+                    val tabs = @Composable { TextTabs(listOf(stringResource(R.string.quotes), stringResource(R.string.words)), if (words) 1 else 0) { words = it == 1 } }
+                    if (words) {
+                        val model = viewModel { WordsViewModel(container.library, container.notes) }
+                        val all by model.state.collectAsStateWithLifecycle()
+                        all?.let { WordsScreen(it, onChoose = { id -> backStack.add(WordRoute(id)) }, tabs, padding) }
+                        return@entry
+                    }
                     val model = viewModel { QuotesViewModel(route.bookId, container.library, container.notes) }
                     val groups by model.state.collectAsStateWithLifecycle()
                     groups?.let {
@@ -434,6 +450,24 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onRemove = model::remove,
                             onBack = if (route.bookId == null) null else ({ backStack.remove(route) }),
                             contentPadding = padding,
+                            tabs = if (route.bookId == null) tabs else ({}),
+                        )
+                    }
+                }
+                entry<WordRoute> { route ->
+                    val model = viewModel { WordViewModel(route.wordId, container.library, container.notes) }
+                    val word by model.state.collectAsStateWithLifecycle()
+                    val lookUpApp by container.settings.lookUpApp.collectAsStateWithLifecycle(null)
+                    val close: () -> Unit = { backStack.remove(route) }
+                    word?.let { item ->
+                        WordScreen(
+                            item = item,
+                            lookUpApp = lookUpApp,
+                            onLookedUp = { app -> container.scope.launch { container.settings.setLookUpApp(app) } },
+                            onSave = { text, meaning -> model.save(text, meaning, close) },
+                            onOpen = if (item.here) ({ backStack.add(ReaderRoute(item.book.id, item.word.startOffset)) }) else null,
+                            onRemove = { model.remove(close) },
+                            onBack = close,
                         )
                     }
                 }

@@ -5,6 +5,7 @@ import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
+import io.github.granuch.tomesmith.book.folded
 import kotlinx.coroutines.flow.Flow
 
 /** What the user leaves in the books. */
@@ -106,15 +107,45 @@ interface NotesDao {
     @Query("DELETE FROM book_review WHERE bookId = :bookId AND rating IS NULL AND review IS NULL")
     suspend fun removeEmptyReview(bookId: Long)
 
+    /** The newest one first. */
+    @Query("SELECT * FROM word ORDER BY createdAt DESC, id DESC")
+    fun words(): Flow<List<WordEntity>>
+
+    @Query("SELECT * FROM word WHERE id = :id")
+    fun word(id: Long): Flow<WordEntity?>
+
+    @Query("SELECT * FROM word WHERE bookId = :bookId ORDER BY id")
+    suspend fun wordsOf(bookId: Long): List<WordEntity>
+
+    /** A word that is looked up once more in the same book stays as it is, with its first sentence and its meaning. */
+    @Transaction
+    suspend fun keep(word: WordEntity) {
+        val same = setOf(folded(word.word), folded(word.found))
+        if (wordsOf(word.bookId).none { folded(it.word) in same || folded(it.found) in same }) add(word)
+    }
+
+    @Insert
+    suspend fun add(word: WordEntity)
+
+    @Query("UPDATE word SET word = :word, meaning = :meaning WHERE id = :id")
+    suspend fun correctWord(id: Long, word: String, meaning: String?)
+
+    @Query("DELETE FROM word WHERE id = :id")
+    suspend fun removeWord(id: Long)
+
+    @Query("UPDATE word SET bookId = :bookId, startOffset = :start, endOffset = :end WHERE id = :id")
+    suspend fun placeWord(id: Long, bookId: Long, start: Int, end: Int)
+
     /** What another version of the book takes over, already with its new places. */
     @Transaction
-    suspend fun move(to: Long, bookmarks: List<BookmarkEntity>, quotes: List<QuoteEntity>) {
+    suspend fun move(to: Long, bookmarks: List<BookmarkEntity>, quotes: List<QuoteEntity>, words: List<WordEntity> = emptyList()) {
         for (bookmark in bookmarks) {
             removeBookmark(bookmark.id)
             // The page may have one already.
             add(bookmark.copy(bookId = to))
         }
         for (quote in quotes) place(quote.id, to, quote.startOffset, quote.endOffset)
+        for (word in words) placeWord(word.id, to, word.startOffset, word.endOffset)
     }
 
     @Query("UPDATE quote SET bookId = :bookId, startOffset = :start, endOffset = :end WHERE id = :id")

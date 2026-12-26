@@ -2,6 +2,7 @@ package io.github.granuch.tomesmith.reader
 
 import io.github.granuch.tomesmith.book.Folded
 import io.github.granuch.tomesmith.book.PageLetter
+import io.github.granuch.tomesmith.book.Passage
 import io.github.granuch.tomesmith.book.collapse
 import io.github.granuch.tomesmith.book.folded
 import kotlin.math.abs
@@ -85,6 +86,14 @@ class PageText(private val source: List<PageLetter?>) {
 
     /** One line without the breaks of the page, because nobody knows where a paragraph ends. */
     fun words(range: TextRange): String = flat(range).first.trim()
+
+    /** The whole page, because nobody knows where a paragraph ends, and where in it the letters of [range] are. */
+    fun around(range: TextRange): Passage? {
+        val (text, places) = flat(TextRange(0, source.size))
+        val start = places.indexOfFirst { it >= range.start }
+        if (start < 0 || places[start] >= range.end) return null
+        return Passage(text, start, places.indexOfLast { it < range.end } + 1)
+    }
 
     /**
      * Finds [words] as they were given by [words], when another version of Android counts the letters differently
