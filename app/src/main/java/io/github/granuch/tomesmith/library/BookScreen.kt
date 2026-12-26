@@ -88,7 +88,7 @@ fun BookScreen(
 ) {
     val book = details.book
     var writing by rememberSaveable { mutableStateOf(false) }
-    // Behind the editor, so that the page is at the same place afterwards.
+    // Remembered while the editor is open, so that the page is at the same place afterwards.
     val scroll = rememberScrollState()
     if (writing) {
         BackHandler { writing = false }
