@@ -7,6 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -62,7 +63,8 @@ class Downloads(private val open: (URL) -> HttpURLConnection = { it.openConnecti
         coroutineScope {
             val current = AtomicReference<HttpURLConnection>()
             // Reading waits for the network and does not notice that nobody wants the file any more. Closing the connection ends it.
-            val breaker = launch(Dispatchers.IO) {
+            // It starts at once: one that is cancelled before it has started would close nothing.
+            val breaker = launch(Dispatchers.IO, CoroutineStart.UNDISPATCHED) {
                 try {
                     awaitCancellation()
                 } finally {

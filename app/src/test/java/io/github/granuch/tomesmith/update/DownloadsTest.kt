@@ -79,6 +79,13 @@ class DownloadsTest {
         assertTrue("Every connection is closed", asked.size == 2 && asked.all { it.closed })
     }
 
+    /** A short answer can be there before anything else has begun. Many times, because only some of them are that fast. */
+    @Test fun aFastAnswerIsClosedToo() {
+        answers[files.checksum] = Answer(body = ByteArrayInputStream(ByteArray(0)))
+        repeat(5_000) { runBlocking { downloads.text(files.checksum, 5) } }
+        assertEquals("Left open", 0, asked.count { !it.closed })
+    }
+
     @Test fun nothingAboutThePhoneIsSent() {
         serve()
         load()
