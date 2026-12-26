@@ -605,7 +605,11 @@
     <string name="settings_about">About Tomesmith</string>
     <string name="settings_version">Version %1$s</string>
     <string name="version_check">Check for a new version</string>
-    <string name="version_about">GitHub is asked only when you tap “Check for a new version” or “Update”. Nothing about you, your phone or your books is sent.</string>
+    <!-- For screen readers, on the small sign in the library. -->
+    <string name="version_available">Version %1$s is available</string>
+    <string name="version_daily">Look for a new version once a day</string>
+    <string name="version_about_daily">Tomesmith asks GitHub by itself, at most once a day, and shows a small sign in the library. Nothing is downloaded before you tap “Update”. Nothing about you or your books is sent. As every website does, GitHub sees the internet address of your phone.</string>
+    <string name="version_about">GitHub is asked only when you tap “Check for a new version” or “Update”. Nothing about you or your books is sent. As every website does, GitHub sees the internet address of your phone.</string>
     <string name="version_newest">This is the newest version.</string>
     <string name="version_ahead">This is a trial version, newer than the last release.</string>
     <string name="version_newer">Version %1$s is available. It installs over this one and keeps everything.</string>

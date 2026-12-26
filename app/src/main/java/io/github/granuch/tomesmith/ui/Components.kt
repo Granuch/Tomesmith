@@ -28,6 +28,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -116,6 +117,18 @@ fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, content: @Composable
     ) {
         Checkbox(checked, onCheckedChange = null)
         content()
+    }
+}
+
+/** A whole line that can be switched on and off. */
+@Composable
+fun SwitchRow(text: String, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f).padding(end = 16.dp))
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 

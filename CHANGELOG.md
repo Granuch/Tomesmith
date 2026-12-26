@@ -16,6 +16,10 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Your year in books: open it from “Year” in the statistics. All books that you have finished stand on a shelf, thicker the more time you spent on them and with your rating. Below it are the book and the month with the most reading, the longest session, your usual hour, and the best rated books.
 - Finished books of which Tomesmith does not know when you read them, for example those from another reader, can get a year without a day. They count in that year only.
 
+### Updates
+- Tomesmith now looks for a new version by itself. Until now it never went online without a tap; from this version on it asks GitHub at most once a day whether there is a new one. Nothing about you or your books is sent, and nothing is downloaded before you tap “Update”. The switch is in the settings, under “About Tomesmith”.
+- When there is a new version, a small sign with its number stays in the library. It never covers a book. A tap shows what is new.
+
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.
 

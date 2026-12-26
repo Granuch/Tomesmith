@@ -65,6 +65,24 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** The version that Android was asked to install, until it is known how that has ended. */
     val expectedVersion: Flow<String?> = store.data.map { it[EXPECTED_VERSION] }.distinctUntilChanged()
 
+    /** Whether GitHub is asked for a new version once a day. */
+    val checkUpdates: Flow<Boolean> = store.data.map { it[CHECK_UPDATES] ?: true }.distinctUntilChanged()
+
+    /** What GitHub has told the last time, and when. It belongs to this phone, so it is not in a backup. */
+    val newestVersion: Flow<String?> = store.data.map { it[NEWEST_VERSION] }.distinctUntilChanged()
+    val updatesCheckedAt: Flow<Long?> = store.data.map { it[UPDATES_CHECKED] }.distinctUntilChanged()
+
+    suspend fun setCheckUpdates(on: Boolean) {
+        store.edit { it[CHECK_UPDATES] = on }
+    }
+
+    suspend fun setNewestVersion(version: String, checkedAt: Long) {
+        store.edit {
+            it[NEWEST_VERSION] = version
+            it[UPDATES_CHECKED] = checkedAt
+        }
+    }
+
     suspend fun setSeenVersion(version: String) {
         store.edit { it[SEEN_VERSION] = version }
     }
@@ -218,12 +236,14 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .put("warmth", text.warmth)
             .put("rotation", text.rotation.name)
             .put("keepWords", keepWords.first())
+            .put("checkUpdates", checkUpdates.first())
     }
 
     /** What is missing in [saved], for example because the backup is older, keeps its current value. */
     suspend fun import(saved: JSONObject) {
         AppTheme.entries.find { it.name == saved.optString("theme") }?.let { setTheme(it) }
         if (saved.has("keepWords")) setKeepWords(saved.getBoolean("keepWords"))
+        if (saved.has("checkUpdates")) setCheckUpdates(saved.getBoolean("checkUpdates"))
         updateLibrary { now ->
             LibraryView(
                 group = LibraryGroup.entries.find { it.name == saved.optString("libraryGroup") } ?: now.group,
@@ -284,6 +304,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val QUOTE_COLOR = stringPreferencesKey("quoteColor")
         private val KEEP_WORDS = booleanPreferencesKey("keepWords")
         private val SEEN_VERSION = stringPreferencesKey("seenVersion")
+        private val CHECK_UPDATES = booleanPreferencesKey("checkUpdates")
+        private val NEWEST_VERSION = stringPreferencesKey("newestVersion")
+        private val UPDATES_CHECKED = longPreferencesKey("updatesCheckedAt")
         private val EXPECTED_VERSION = stringPreferencesKey("expectedVersion")
         private val SCROLL = booleanPreferencesKey("scroll")
         private val VOLUME_KEYS = booleanPreferencesKey("volumeKeys")

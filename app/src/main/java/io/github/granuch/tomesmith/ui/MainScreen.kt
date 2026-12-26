@@ -245,6 +245,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                     val state by model.state.collectAsStateWithLifecycle()
                     val backupState by container.backups.state.collectAsStateWithLifecycle()
+                    val newVersion by container.updateWatch.sign.collectAsStateWithLifecycle(null)
+                    UpdateSteps(container)
                     state?.let {
                         LibraryScreen(
                             state = it,
@@ -253,6 +255,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                                 BackupState.BOOKS_FAILED -> R.string.backup_books_failed_notice
                                 BackupState.IDLE, BackupState.RUNNING -> null
                             },
+                            newVersion = newVersion?.toString(),
+                            onNewVersion = { newVersion?.let(container.appUpdater::offer) },
                             coverFile = container.covers::file,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onAbout = { id -> backStack.add(BookRoute(id)) },
@@ -518,16 +522,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val transfer = viewModel { TransferViewModel(FbReader.open(context.contentResolver), container.transfer) }
                     val transferState by transfer.state.collectAsStateWithLifecycle()
                     val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
-                    val versionModel = viewModel { VersionViewModel(installedVersion(context.applicationContext)) }
+                    val versionModel = viewModel { VersionViewModel(installedVersion(context.applicationContext), container.updateWatch.known, container.updateWatch::ask) }
                     val newest by versionModel.state.collectAsStateWithLifecycle()
-                    val update by container.appUpdater.state.collectAsStateWithLifecycle()
-                    LifecycleResumeEffect(container) {
-                        container.appUpdater.onScreen.value = true
-                        onPauseOrDispose { container.appUpdater.onScreen.value = false }
-                    }
-                    val updateBackupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen: Uri? ->
-                        if (chosen != null) container.appUpdater.backUpInto(chosen.toString())
-                    }
+                    val checkUpdates by container.settings.checkUpdates.collectAsStateWithLifecycle(true)
                     theme?.let {
                         SettingsScreen(
                             theme = it,
@@ -538,6 +535,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             newest = newest,
                             onCheckVersion = versionModel::check,
                             onUpdate = container.appUpdater::offer,
+                            checkUpdates = checkUpdates,
+                            onCheckUpdates = { on -> container.scope.launch { container.settings.setCheckUpdates(on) } },
                             contentPadding = padding,
                             backup = {
                                 BackupSection(
@@ -552,12 +551,27 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                         )
                         TransferDialog(transferState, transfer::confirm, transfer::close)
                         RestoreDialog(step, restore::choose, restore::confirm, restore::close)
-                        UpdateDialog(update, container.appUpdater, backupFolder?.let(::folderName), onChooseFolder = { updateBackupPicker.launch(null) })
+                        UpdateSteps(container)
                     }
                 }
             },
         )
     }
+}
+
+/** Everything about an update that is going on, on the screen where it was begun. */
+@Composable
+private fun UpdateSteps(container: AppContainer) {
+    val update by container.appUpdater.state.collectAsStateWithLifecycle()
+    val backupFolder by container.settings.backupFolder.collectAsStateWithLifecycle(null)
+    LifecycleResumeEffect(container) {
+        container.appUpdater.onScreen.value = true
+        onPauseOrDispose { container.appUpdater.onScreen.value = false }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen: Uri? ->
+        if (chosen != null) container.appUpdater.backUpInto(chosen.toString())
+    }
+    UpdateDialog(update, container.appUpdater, backupFolder?.let(::folderName), onChooseFolder = { picker.launch(null) })
 }
 
 /** The form for one book. It is a screen of its own, and a part of the one that goes through several books. */

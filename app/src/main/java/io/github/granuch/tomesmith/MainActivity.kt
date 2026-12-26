@@ -24,7 +24,9 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
-        (application as TomesmithApp).container.backups.backUpIfDue()
+        val container = (application as TomesmithApp).container
+        container.backups.backUpIfDue()
+        container.updateWatch.checkIfDue()
     }
 
     override fun onStop() {
