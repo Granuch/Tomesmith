@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.11.0] - 2026-12-26
+
+What you have read stays with you: a rating and a review for every book, a shelf for every year, and the words that you looked up. Tomesmith also tells you by itself when there is a new version.
 
 ### Books
 - Rate a book from 1 to 10 and write a short review, on the page of the book or right after its last page. One more tap on the same number takes the rating away.
@@ -22,6 +24,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ### Fixed
 - While a text is scrolled, the beginning of a chapter that came to the screen a little late could be missing in the statistics, although it was read.
+- While a text is scrolled, a tap could move it only a little, or not at all, when the next chapter was not ready yet or the text was laid out anew, for example after the phone was turned. Now the tap waits for the text and is carried out as a whole.
 
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.

@@ -11,6 +11,7 @@ import java.util.TreeMap
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * Shows a book as one long strip. Every part is a web page as high as the screen that scrolls inside; at its
@@ -59,6 +60,13 @@ class BookScrollView(context: Context) : BookView(context) {
      */
     private var gliding = false
 
+    /** Taps that wait for text that is still being laid out: how many screens forward (above 0) or back. */
+    private var waitingTurns = 0
+
+    /** The size for which the text was laid out. */
+    private var laidOutWidth = 0
+    private var laidOutHeight = 0
+
     override val isMoving get() = gliding
     override val isLoading get() = parts.values.any { it.height == 0 }
     override val readyParts: List<PartWeb> get() = parts.values.filter { it.height > 0 }
@@ -66,6 +74,7 @@ class BookScrollView(context: Context) : BookView(context) {
     override fun open(book: OpenBook, style: PageStyle, offset: Int) {
         this.book = book
         this.style = style
+        waitingTurns = 0
         anchor = offset
         setBackgroundColor(style.background.toColorInt())
         rebuild()
@@ -85,6 +94,7 @@ class BookScrollView(context: Context) : BookView(context) {
         stopGliding()
         clearSelection()
         anchor = offset
+        waitingTurns = 0
         reports++
         untold = false
         // Until the next parts are there, it could be seen below the text.
@@ -110,7 +120,10 @@ class BookScrollView(context: Context) : BookView(context) {
         // The parts reach over the edges while they move.
         clipBounds = Rect(0, 0, w, h)
         // Views must not be added in the middle of a layout pass.
-        post { rebuild() }
+        post {
+            // A bar of the system may have come and gone at once, and then every part still fits.
+            if (width == laidOutWidth && height == laidOutHeight && parts.isNotEmpty() && !isLoading) arrange() else rebuild()
+        }
     }
 
     private fun clear() {
@@ -130,6 +143,8 @@ class BookScrollView(context: Context) : BookView(context) {
         untold = false
         screenChanged()
         if (width == 0 || height == 0) return
+        laidOutWidth = width
+        laidOutHeight = height
         prepareCount()
         val shown = if (!keepShown) emptyList() else outgoing.ifEmpty { parts.values.filter { it.height > 0 } }
         parts.values.filter { it !in shown }.forEach { it.destroy() }
@@ -168,6 +183,7 @@ class BookScrollView(context: Context) : BookView(context) {
         measured(part.index, part.height)
         // It is what was asked for, or it fills the empty space at the bottom.
         if (!isMoving && onScreen().any { it.first == part }) rest(moved = false)
+        turnWaiting()
     }
 
     /** How much text there is below the screen; negative when it ends above the lower edge. */
@@ -252,8 +268,30 @@ class BookScrollView(context: Context) : BookView(context) {
     override fun turn(step: Int) {
         if (style == null) return
         pauseCounter()
+        // Otherwise the text would move only as far as it is laid out, and the reader would lose the line.
+        if (waitingTurns != 0 || !hasRoom(step)) {
+            waitingTurns += step
+            return
+        }
         if (step > 0 && !gliding && isAtEnd) return onEnd()
         glide(step * screenStep().toFloat())
+    }
+
+    /** Whether there is a whole screen of text in this direction, or everything that will ever be there. */
+    private fun hasRoom(step: Int): Boolean =
+        (parts[index]?.height ?: 0) > 0 && ((if (step > 0) below() else above()) >= screenStep() || !isComing(step))
+
+    private fun turnWaiting() {
+        while (waitingTurns != 0 && !gliding && !touching) {
+            val step = waitingTurns.sign
+            if (!hasRoom(step)) return
+            waitingTurns -= step
+            if (step > 0 && isAtEnd) {
+                waitingTurns = 0
+                return onEnd()
+            }
+            glide(step * screenStep().toFloat())
+        }
     }
 
     /** How far a tap moves the text. Two lines stay, so that the eye finds the place again. A whole number, because the pages are counted by it. */
@@ -292,6 +330,7 @@ class BookScrollView(context: Context) : BookView(context) {
         if (going && abs(went - wanted) < 1) return postInvalidateOnAnimation()
         stopGliding()
         rest(moved = true)
+        turnWaiting()
     }
 
     /** What the pieces of the parts on the screen are called: the part, and which part of it is shown, in CSS pixels. */
@@ -370,6 +409,8 @@ class BookScrollView(context: Context) : BookView(context) {
                     touchMoves()
                     sliding = downX < width * EDGE
                     dragging = !sliding
+                    // The finger says where the text shall be.
+                    if (dragging) waitingTurns = 0
                     lastY = event.y
                     slideFrom = event.y
                 }
@@ -402,6 +443,8 @@ class BookScrollView(context: Context) : BookView(context) {
             dragging = false
             tracker?.recycle()
             tracker = null
+            // A part may have become ready while the finger was down.
+            turnWaiting()
         }
         return true
     }

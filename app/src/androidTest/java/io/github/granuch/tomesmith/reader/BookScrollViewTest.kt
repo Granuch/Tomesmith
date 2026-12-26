@@ -197,6 +197,45 @@ class BookScrollViewTest {
         assertEquals(number.of, number.page)
     }
 
+    /** Found by a slow emulator: the text was laid out again for nothing, and a tap in this moment did nothing. */
+    @Test fun aSizeThatIsBackAtOnceChangesNothing() {
+        open(0)
+        last()
+        generateSequence { requireNotNull(numbers.poll(20, TimeUnit.SECONDS)) { "The pages were not counted" } }.first { it.exact }
+        val before = (0 until view.childCount).map { view.getChildAt(it) }.toSet()
+        main {
+            val (w, h) = view.width to view.height
+            view.layout(0, 0, w, h - 90)
+            view.layout(0, 0, w, h)
+        }
+        main { view.turn(1) }
+        assertEquals(2, numbers.poll()?.page)
+        assertTrue(last().start > 0)
+        // The next part may have come, but none was made anew.
+        assertTrue("The same parts", (0 until view.childCount).map { view.getChildAt(it) }.containsAll(before))
+    }
+
+    @Test fun aTapWhileTheTextIsLaidOutIsNotLost() {
+        open(0)
+        val first = last()
+        main { view.restyle(style(size = 21)) }
+        main {
+            view.turn(1)
+            view.turn(1)
+        }
+        // Fails when nothing more comes.
+        generateSequence { next() }.first { it.start > first.end }
+    }
+
+    /** They wait for a whole screen of text. Otherwise the text would move only as far as it is there. */
+    @Test fun quickTapsBeforeTheNextPartIsThereAreNotLost() {
+        open(0)
+        next()
+        main { repeat(4) { view.turn(1) } }
+        generateSequence { next() }.first { it.end == content.length }
+        assertEquals("Arriving is not going on", 0, ends)
+    }
+
     @Test fun aPlaceStaysAtTheTopWithAnotherFont() {
         val wanted = runBlocking { BookText(content).find("Предложение 2-3") }.hits.single().start
         open(wanted)
