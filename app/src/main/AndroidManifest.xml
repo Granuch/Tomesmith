@@ -8,7 +8,6 @@
 
     <!-- To put a new version of Tomesmith over this one after the user has tapped “Update”. No other app is installed. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <queries>
         <!-- To read the progress from FBReader when the user asks for it. -->

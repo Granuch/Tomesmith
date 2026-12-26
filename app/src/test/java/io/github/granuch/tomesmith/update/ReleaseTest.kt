@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.update
 
+import android.content.pm.PackageInstaller
 import io.github.granuch.tomesmith.settings.AppVersion
 import java.io.File
 import java.net.URL
@@ -71,5 +72,15 @@ class ReleaseTest {
             assertEquals("$signers", UpdateProblem.OTHER_SIGNATURE, problemOf(AppIdentity("app", 100_299, signers), installed))
         }
         assertEquals("Two unknown signatures are not the same one", UpdateProblem.OTHER_SIGNATURE, problemOf(AppIdentity("app", 2, emptySet()), AppIdentity("app", 1, emptySet())))
+    }
+
+    /** A phone from Xiaomi ended an update like that before anybody was asked. */
+    @Test fun aRefusalOfThePhoneIsNotTakenForANoOfTheUser() {
+        assertEquals(UpdateProblem.BLOCKED, problemOf(PackageInstaller.STATUS_FAILURE_ABORTED, asked = false))
+        assertEquals(UpdateProblem.STOPPED, problemOf(PackageInstaller.STATUS_FAILURE_ABORTED, asked = true))
+        assertEquals(UpdateProblem.BLOCKED, problemOf(PackageInstaller.STATUS_FAILURE_BLOCKED, asked = true))
+        assertEquals(UpdateProblem.NO_SPACE, problemOf(PackageInstaller.STATUS_FAILURE_STORAGE, asked = true))
+        assertEquals(UpdateProblem.INSTALL, problemOf(PackageInstaller.STATUS_FAILURE_INVALID, asked = true))
+        assertNull(problemOf(PackageInstaller.STATUS_SUCCESS, asked = true))
     }
 }

@@ -1,8 +1,10 @@
 package io.github.granuch.tomesmith.update
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.content.pm.PackageInstaller.SessionParams
 import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -66,6 +68,16 @@ class InstallerTest {
         instrumentation.runOnMainSync { installer.askAgain() }
     }
 
+    /** The user agrees. The button is called differently from one Android to the next, but its place in the window has the same name. */
+    private fun agree() {
+        val automation = instrumentation.uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
+        waitUntil("There is no button to agree") {
+            val button = automation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId("android:id/button1")?.firstOrNull { it.isEnabled && it.isVisibleToUser }
+            button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        }
+    }
+
     private fun waitUntil(what: String, seconds: Int = 30, condition: () -> Boolean) {
         val end = System.currentTimeMillis() + seconds * 1_000
         while (!condition()) {
@@ -75,7 +87,7 @@ class InstallerTest {
     }
 
     @Test fun theUserCanSayNoToAndroid() {
-        val installer = Installer(context, userAction = SessionParams.USER_ACTION_REQUIRED)
+        val installer = Installer(context)
         assertTrue(installer.isAllowed())
         var questions = 0
         val answer = scope.async { installer.install(own) { questions++ } }
@@ -101,7 +113,7 @@ class InstallerTest {
     }
 
     @Test fun cancellingTakesTheFileBackFromAndroid() {
-        val installer = Installer(context, userAction = SessionParams.USER_ACTION_REQUIRED)
+        val installer = Installer(context)
         val answer = scope.async { installer.install(own) { } }
         waitUntil("Android does not ask") { asks() }
         assertEquals(1, sessions())
@@ -158,6 +170,10 @@ class InstallerTest {
         runBlocking { withTimeout(30_000) { updater.state.first { it is UpdateState.Offer } } }
         instrumentation.runOnMainSync { updater.start() }
         val end = runBlocking { withTimeout(180_000) { updater.state.first { it is UpdateState.Failed || it is UpdateState.Closed || it is UpdateState.Asking } } }
-        fail("The app is still there: $end")
+        assertEquals("Android asks, because some phones refuse an update without a question", UpdateState.Asking, end)
+        waitUntil("Android does not ask") { asks() }
+        agree()
+        runBlocking { withTimeout(60_000) { updater.state.first { it != UpdateState.Asking } } }
+        fail("The app is still there: ${updater.state.value}")
     }
 }

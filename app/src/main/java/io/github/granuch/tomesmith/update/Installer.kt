@@ -20,6 +20,16 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** What it means that Android has ended an installation with [status]. Null when the new version is there. */
+internal fun problemOf(status: Int, asked: Boolean): UpdateProblem? = when (status) {
+    PackageInstaller.STATUS_SUCCESS -> null
+    // Without a question nobody can have said no to it, so it was the phone itself.
+    PackageInstaller.STATUS_FAILURE_ABORTED -> if (asked) UpdateProblem.STOPPED else UpdateProblem.BLOCKED
+    PackageInstaller.STATUS_FAILURE_BLOCKED -> UpdateProblem.BLOCKED
+    PackageInstaller.STATUS_FAILURE_STORAGE -> UpdateProblem.NO_SPACE
+    else -> UpdateProblem.INSTALL
+}
+
 /** What Android does for an update. */
 interface Installation {
     /** Whether the user has allowed Tomesmith to install apps at all. */
@@ -41,11 +51,10 @@ interface Installation {
     fun clean()
 }
 
-/** [installed] is what a new version is compared with, and [userAction] whether Android has to ask, as far as that is up to the app. */
+/** [installed] is what a new version is compared with. */
 class Installer(
     private val context: Context,
     private val installed: () -> AppIdentity = { identityOf(context) },
-    private val userAction: Int = SessionParams.USER_ACTION_NOT_REQUIRED,
 ) : Installation {
     private val installer get() = context.packageManager.packageInstaller
     private var question: Intent? = null
@@ -117,8 +126,8 @@ class Installer(
         setAppPackageName(context.packageName)
         setSize(apk.length())
         setInstallReason(PackageManager.INSTALL_REASON_USER)
-        // The user has just tapped "Update". Phones may ask all the same, and some always do.
-        setRequireUserAction(userAction)
+        // An app may replace itself without a question, but phones from Xiaomi refuse exactly that and do not say why.
+        setRequireUserAction(SessionParams.USER_ACTION_REQUIRED)
     }
 
     /** Waits until Android is done. It has to say something soon, but the user may think about its question. */
@@ -134,13 +143,7 @@ class Installer(
                 continue
             }
             Log.i(TAG, "Android has ended the installation with $status: ${answer.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
-            return when (status) {
-                PackageInstaller.STATUS_SUCCESS -> null
-                PackageInstaller.STATUS_FAILURE_ABORTED -> UpdateProblem.STOPPED
-                PackageInstaller.STATUS_FAILURE_BLOCKED -> UpdateProblem.BLOCKED
-                PackageInstaller.STATUS_FAILURE_STORAGE -> UpdateProblem.NO_SPACE
-                else -> UpdateProblem.INSTALL
-            }
+            return problemOf(status, asked = question != null)
         }
     }
 
