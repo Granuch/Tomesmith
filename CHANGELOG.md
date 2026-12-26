@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.11.0] - 2026-12-26
+
+What you have read stays with you: a rating and a review for every book, a shelf for every year, and the words that you looked up. Tomesmith also tells you by itself when there is a new version.
 
 ### Books
 - Rate a book from 1 to 10 and write a short review, on the page of the book or right after its last page. One more tap on the same number takes the rating away.
