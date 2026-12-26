@@ -11,6 +11,7 @@ import java.util.TreeMap
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * Shows a book as one long strip. Every part is a web page as high as the screen that scrolls inside; at its
@@ -59,7 +60,7 @@ class BookScrollView(context: Context) : BookView(context) {
      */
     private var gliding = false
 
-    /** Taps from while the text was being laid out: how many screens forward (above 0) or back. */
+    /** Taps that wait for text that is still being laid out: how many screens forward (above 0) or back. */
     private var waitingTurns = 0
 
     /** The size for which the text was laid out. */
@@ -182,11 +183,7 @@ class BookScrollView(context: Context) : BookView(context) {
         measured(part.index, part.height)
         // It is what was asked for, or it fills the empty space at the bottom.
         if (!isMoving && onScreen().any { it.first == part }) rest(moved = false)
-        if (part.index == index && waitingTurns != 0) {
-            val turns = waitingTurns
-            waitingTurns = 0
-            turn(turns)
-        }
+        turnWaiting()
     }
 
     /** How much text there is below the screen; negative when it ends above the lower edge. */
@@ -271,12 +268,30 @@ class BookScrollView(context: Context) : BookView(context) {
     override fun turn(step: Int) {
         if (style == null) return
         pauseCounter()
-        if ((parts[index]?.height ?: 0) == 0) {
+        // Otherwise the text would move only as far as it is laid out, and the reader would lose the line.
+        if (waitingTurns != 0 || !hasRoom(step)) {
             waitingTurns += step
             return
         }
         if (step > 0 && !gliding && isAtEnd) return onEnd()
         glide(step * screenStep().toFloat())
+    }
+
+    /** Whether there is a whole screen of text in this direction, or everything that will ever be there. */
+    private fun hasRoom(step: Int): Boolean =
+        (parts[index]?.height ?: 0) > 0 && ((if (step > 0) below() else above()) >= screenStep() || !isComing(step))
+
+    private fun turnWaiting() {
+        while (waitingTurns != 0 && !gliding && !touching) {
+            val step = waitingTurns.sign
+            if (!hasRoom(step)) return
+            waitingTurns -= step
+            if (step > 0 && isAtEnd) {
+                waitingTurns = 0
+                return onEnd()
+            }
+            glide(step * screenStep().toFloat())
+        }
     }
 
     /** How far a tap moves the text. Two lines stay, so that the eye finds the place again. A whole number, because the pages are counted by it. */
@@ -315,6 +330,7 @@ class BookScrollView(context: Context) : BookView(context) {
         if (going && abs(went - wanted) < 1) return postInvalidateOnAnimation()
         stopGliding()
         rest(moved = true)
+        turnWaiting()
     }
 
     /** What the pieces of the parts on the screen are called: the part, and which part of it is shown, in CSS pixels. */
@@ -393,6 +409,8 @@ class BookScrollView(context: Context) : BookView(context) {
                     touchMoves()
                     sliding = downX < width * EDGE
                     dragging = !sliding
+                    // The finger says where the text shall be.
+                    if (dragging) waitingTurns = 0
                     lastY = event.y
                     slideFrom = event.y
                 }
@@ -425,6 +443,8 @@ class BookScrollView(context: Context) : BookView(context) {
             dragging = false
             tracker?.recycle()
             tracker = null
+            // A part may have become ready while the finger was down.
+            turnWaiting()
         }
         return true
     }

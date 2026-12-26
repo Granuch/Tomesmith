@@ -211,7 +211,8 @@ class BookScrollViewTest {
         main { view.turn(1) }
         assertEquals(2, numbers.poll()?.page)
         assertTrue(last().start > 0)
-        assertEquals("The same parts", before, (0 until view.childCount).map { view.getChildAt(it) }.toSet())
+        // The next part may have come, but none was made anew.
+        assertTrue("The same parts", (0 until view.childCount).map { view.getChildAt(it) }.containsAll(before))
     }
 
     @Test fun aTapWhileTheTextIsLaidOutIsNotLost() {
@@ -222,8 +223,17 @@ class BookScrollViewTest {
             view.turn(1)
             view.turn(1)
         }
-        val moved = generateSequence { next() }.first { it.start > 0 }
-        assertTrue("Both taps count: $moved after $first", moved.start > first.end)
+        // Fails when nothing more comes.
+        generateSequence { next() }.first { it.start > first.end }
+    }
+
+    /** They wait for a whole screen of text. Otherwise the text would move only as far as it is there. */
+    @Test fun quickTapsBeforeTheNextPartIsThereAreNotLost() {
+        open(0)
+        next()
+        main { repeat(4) { view.turn(1) } }
+        generateSequence { next() }.first { it.end == content.length }
+        assertEquals("Arriving is not going on", 0, ends)
     }
 
     @Test fun aPlaceStaysAtTheTopWithAnotherFont() {

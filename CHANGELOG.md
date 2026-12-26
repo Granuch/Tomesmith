@@ -22,7 +22,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ### Fixed
 - While a text is scrolled, the beginning of a chapter that came to the screen a little late could be missing in the statistics, although it was read.
-- While a text is scrolled, a tap could do nothing when the text was laid out anew in that very moment, for example after the phone was turned. Now it is remembered and carried out.
+- While a text is scrolled, a tap could move it only a little, or not at all, when the next chapter was not ready yet or the text was laid out anew, for example after the phone was turned. Now the tap waits for the text and is carried out as a whole.
 
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.
