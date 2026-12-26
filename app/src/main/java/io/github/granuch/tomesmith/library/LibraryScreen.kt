@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -46,14 +47,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.BrokenFile
@@ -77,6 +83,9 @@ fun LibraryScreen(
     state: LibraryState,
     /** Why the last backup is not complete, or null when it is. */
     @StringRes backupProblem: Int?,
+    /** A version that is newer than this one, or null. */
+    newVersion: String?,
+    onNewVersion: () -> Unit,
     coverFile: (String) -> File,
     onOpen: (Long) -> Unit,
     onAbout: (Long) -> Unit,
@@ -116,7 +125,10 @@ fun LibraryScreen(
             SearchRow(words, stringResource(R.string.library_search), onClose = { searching = false })
         } else {
             Row(Modifier.padding(start = start, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                ScreenHeader(stringResource(R.string.tab_library), Modifier.weight(1f), headerNote(state))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    ScreenHeader(stringResource(R.string.tab_library), note = if (newVersion == null) headerNote(state) else null)
+                    if (newVersion != null) NewVersion(newVersion, onNewVersion, Modifier.weight(1f, fill = false))
+                }
                 if (state.bookCount > 0) LibraryButtons(view, onSearch = { searching = true }, onNewShelf = { onShelf(null) }, onView)
             }
         }
@@ -167,6 +179,26 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Stays there quietly as long as there is a newer [version]. A tap shows what is new in it. */
+@Composable
+private fun NewVersion(version: String, onClick: () -> Unit, modifier: Modifier) {
+    val spoken = stringResource(R.string.version_available, version)
+    val color = MaterialTheme.colorScheme.primary
+    // The finger needs more room than the eye.
+    Box(modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 10.dp).clearAndSetSemantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primaryContainer).padding(start = 7.dp, top = 4.dp, end = 9.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_update), null, Modifier.size(16.dp), color)
+            // A half of a number would be another version. With a large font it shrinks a little instead.
+            val style = MaterialTheme.typography.labelMedium
+            Text(version, color = color, fontWeight = FontWeight.SemiBold, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize), maxLines = 1, style = style)
         }
     }
 }

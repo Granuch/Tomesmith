@@ -244,6 +244,18 @@
     <string name="quote_delete">Delete the quote</string>
     <string name="quote_delete_text">Your note is deleted with it.</string>
     <string name="look_up_in">Look up in</string>
+    <string name="words_keep">Keep looked up words</string>
+    <string name="words_keep_on">“%1$s” goes to your words, with its sentence</string>
+    <string name="words_keep_off">Nothing is kept</string>
+    <string name="words">Words</string>
+    <string name="words_search">Search in your words</string>
+    <string name="no_words">No words yet. Hold a finger on a word in a book and choose “Look up”. Tomesmith keeps the word with its sentence here.</string>
+    <string name="word">Word</string>
+    <string name="word_meaning">Meaning, in your own words</string>
+    <string name="word_open">Open in the book</string>
+    <string name="word_look_up">Look up again</string>
+    <string name="word_delete">Delete the word</string>
+    <string name="word_delete_text">Delete the word? Your meaning is deleted with it.</string>
     <string name="look_up_nothing">There is no dictionary or translator on this phone that takes words from other apps.</string>
     <string name="app_did_not_open">This app did not open. Try another one.</string>
     <string name="no_contents">This book has no table of contents.</string>
@@ -593,7 +605,11 @@
     <string name="settings_about">About Tomesmith</string>
     <string name="settings_version">Version %1$s</string>
     <string name="version_check">Check for a new version</string>
-    <string name="version_about">GitHub is asked only when you tap “Check for a new version” or “Update”. Nothing about you, your phone or your books is sent.</string>
+    <!-- For screen readers, on the small sign in the library. -->
+    <string name="version_available">Version %1$s is available</string>
+    <string name="version_daily">Look for a new version once a day</string>
+    <string name="version_about_daily">Tomesmith asks GitHub by itself, at most once a day, and shows a small sign in the library. Nothing is downloaded before you tap “Update”. Nothing about you or your books is sent. As every website does, GitHub sees the internet address of your phone.</string>
+    <string name="version_about">GitHub is asked only when you tap “Check for a new version” or “Update”. Nothing about you or your books is sent. As every website does, GitHub sees the internet address of your phone.</string>
     <string name="version_newest">This is the newest version.</string>
     <string name="version_ahead">This is a trial version, newer than the last release.</string>
     <string name="version_newer">Version %1$s is available. It installs over this one and keeps everything.</string>

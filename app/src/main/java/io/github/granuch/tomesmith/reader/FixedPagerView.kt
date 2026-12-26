@@ -7,6 +7,7 @@ import android.graphics.ColorMatrix
 import android.graphics.RectF
 import android.util.SizeF
 import android.widget.OverScroller
+import io.github.granuch.tomesmith.book.Passage
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.book.UsualMargins
 import kotlin.math.abs
@@ -22,6 +23,9 @@ interface Pager {
 
     /** Takes the selection away and leaves the text as it is. */
     fun clearSelection()
+
+    /** The text around the selected words, when only the view knows it. */
+    fun aroundSelection(): Passage? = null
 
     /** Whether the text can move slowly by itself, and does not have to be turned page by page. */
     val canFlow: Boolean get() = false

@@ -15,14 +15,14 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 
 @Database(
-    version = 18,
+    version = 19,
     entities = [
         BookEntity::class, BookFileEntity::class, AuthorEntity::class, BookAuthorEntity::class, SeriesEntity::class,
         BookGenreEntity::class, ReadingPositionEntity::class, ReadingSessionEntity::class, PageVisitEntity::class,
         BookCorrectionEntity::class, ShelfEntity::class, ShelfBookEntity::class, BookEncodingEntity::class, VersionKeptEntity::class,
         BookmarkEntity::class, QuoteEntity::class, BookDirectionEntity::class,
         FavoriteEntity::class, OwnCoverEntity::class, LeftAsIsEntity::class, BookNamesEntity::class, BookFinishEntity::class,
-        BookTextEntity::class, BookReviewEntity::class, WithoutYearEntity::class,
+        BookTextEntity::class, BookReviewEntity::class, WithoutYearEntity::class, WordEntity::class,
     ],
     // Room writes these from the schemas in Git. A schema that was released must never change.
     autoMigrations = [
@@ -43,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
         AutoMigration(from = 15, to = 16),
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
+        AutoMigration(from = 18, to = 19),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

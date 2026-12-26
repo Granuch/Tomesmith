@@ -5,6 +5,7 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
 import android.database.SQLException
+import android.net.ConnectivityManager
 import android.util.Log
 import android.util.Xml
 import io.github.granuch.tomesmith.backup.BackupArchive
@@ -29,12 +30,15 @@ import io.github.granuch.tomesmith.reader.BookOpener
 import io.github.granuch.tomesmith.reader.FontStore
 import io.github.granuch.tomesmith.reader.ReadingRecorder
 import io.github.granuch.tomesmith.settings.AppTheme
+import io.github.granuch.tomesmith.settings.RELEASED_APP
 import io.github.granuch.tomesmith.settings.SettingsStore
 import io.github.granuch.tomesmith.settings.installedVersion
+import io.github.granuch.tomesmith.settings.latestRelease
 import io.github.granuch.tomesmith.update.AppUpdater
 import io.github.granuch.tomesmith.update.Downloads
 import io.github.granuch.tomesmith.update.Greeter
 import io.github.granuch.tomesmith.update.Installer
+import io.github.granuch.tomesmith.update.UpdateWatch
 import io.github.granuch.tomesmith.upload.BookReceiver
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -95,6 +99,10 @@ class AppContainer(private val context: Context) {
         recorder.finishSaving()
         mergeJournal()
     }
+    val updateWatch = UpdateWatch(
+        scope, settings, installedVersion(context), released = context.packageName == RELEASED_APP,
+        isOnline = { context.getSystemService(ConnectivityManager::class.java).activeNetwork != null }, latest = ::latestRelease,
+    )
     val greeter = Greeter(scope, settings, installedVersion(context), Installer.wasUpdated(context)) {
         context.assets.open("CHANGELOG.md").use { it.readBytes().decodeToString() }
     }

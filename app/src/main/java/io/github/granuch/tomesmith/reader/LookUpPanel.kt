@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,7 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,8 +67,9 @@ private fun lookUpApps(context: Context, words: String, last: String?): List<Loo
 
 private const val ICON = 96
 
+/** [below] stands under the apps. */
 @Composable
-internal fun LookUpPanel(words: String, last: String?, onUsed: (String) -> Unit, onClose: () -> Unit) {
+internal fun LookUpPanel(words: String, last: String?, onUsed: (String) -> Unit, onClose: () -> Unit, below: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     val apps by produceState<List<LookUpApp>?>(null, words) { value = withContext(Dispatchers.Default) { lookUpApps(context, words, last) } }
     BottomPanel(stringResource(R.string.look_up_in), onClose) {
@@ -96,6 +101,29 @@ internal fun LookUpPanel(words: String, last: String?, onUsed: (String) -> Unit,
                 }
             }
         }
+        // Without an app nothing can be looked up, and so nothing is kept.
+        if (apps?.isNotEmpty() == true) below?.invoke()
+    }
+}
+
+/** Whether this [word] and those that come later are put into the user's own list. */
+@Composable
+internal fun KeepWordSwitch(word: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    HorizontalDivider()
+    Row(
+        modifier = Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.words_keep), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = if (on) stringResource(R.string.words_keep_on, word) else stringResource(R.string.words_keep_off),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 

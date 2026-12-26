@@ -20,6 +20,7 @@ import android.view.ViewConfiguration
 import io.github.granuch.tomesmith.book.Crop
 import io.github.granuch.tomesmith.book.FixedPages
 import io.github.granuch.tomesmith.book.PageLink
+import io.github.granuch.tomesmith.book.Passage
 import io.github.granuch.tomesmith.book.UsualMargins
 import io.github.granuch.tomesmith.book.ink
 import io.github.granuch.tomesmith.book.linkAt
@@ -460,6 +461,8 @@ abstract class FixedView(context: Context) : View(context), Pager {
     }
 
     override fun clearSelection() = selection.clear()
+
+    override fun aroundSelection(): Passage? = selection.range?.let { texts[selected]?.around(it) }
 
     // Drawing.
 

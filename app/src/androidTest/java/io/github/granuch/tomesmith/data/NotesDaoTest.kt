@@ -99,6 +99,26 @@ class NotesDaoTest {
         assertEquals("Nothing is left to keep", null, notes.review(7).first())
     }
 
+    private fun word(word: String, sentence: String, book: Long = 7, at: Long = 1) = WordEntity(bookId = book, word = word, meaning = null, sentence = sentence, foundAt = sentence.indexOf(word), foundLength = word.length, startOffset = 10, endOffset = 16, startLetter = null, endLetter = null, createdAt = at)
+
+    @Test fun aWordIsKeptOnceInEveryBook() = runBlocking {
+        suspend fun all() = notes.words().first().map { Triple(it.bookId, it.word, it.sentence) }
+        notes.keep(word("бричку", "Он видел бричку."))
+        notes.keep(word("Бричку", "Бричку продали.", at = 2))
+        notes.keep(word("бричку", "Другая книга, и бричку тоже.", book = 8, at = 3))
+        assertEquals("The newest first, and the first sentence stays", listOf(Triple(8L, "бричку", "Другая книга, и бричку тоже."), Triple(7L, "бричку", "Он видел бричку.")), all())
+        val id = notes.wordsOf(7).single().id
+        notes.correctWord(id, "бричка", "лёгкая повозка")
+        notes.keep(word("бричку", "Снова бричку.", at = 4))
+        notes.keep(word("бричка", "Снова бричка.", at = 5))
+        val kept = notes.wordsOf(7).single()
+        assertEquals("A corrected word is known in both forms", listOf("бричка", "лёгкая повозка", "Он видел бричку.", "бричку"), listOf(kept.word, kept.meaning, kept.sentence, kept.found))
+        notes.removeWord(id)
+        assertEquals(null, notes.word(id).first())
+        notes.keep(word("бричку", "Снова бричку.", at = 6))
+        assertEquals("After it was deleted it can come again", 1, notes.wordsOf(7).size)
+    }
+
     @Test fun onlyRatingsThatExistAreSaved() = runBlocking {
         notes.rate(7, 5, 1)
         for (wrong in listOf(0, 11, -1)) assertThrows(IllegalArgumentException::class.java) { runBlocking { notes.rate(7, wrong, 2) } }

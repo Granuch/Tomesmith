@@ -555,6 +555,8 @@ class FixedPagerViewTest {
         val word = selection()
         assertEquals(listOf("дорога", 0, true), listOf(word.words, word.page, word.settled))
         assertEquals("Above the middle, so the bar comes below", false, word.below)
+        val around = pager.aroundSelection()!!
+        assertEquals("дорога" to "Hello, дорога и поле. The next line", around.text.substring(around.start, around.end) to around.text)
         nothing()
         assertEquals("No menu", 0, centerTaps)
 
@@ -566,6 +568,7 @@ class FixedPagerViewTest {
         touch(0.9f to 0.9f)
         nothing()
         assertEquals(null, selected)
+        assertEquals(null, pager.aroundSelection())
         touch(0.9f to 0.9f)
         assertEquals(1 to true, next())
         hold(spot(30f, 46f))

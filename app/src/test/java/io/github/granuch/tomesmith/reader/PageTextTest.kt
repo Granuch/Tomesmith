@@ -31,6 +31,13 @@ class PageTextTest {
         assertEquals("The words of a page are one line", "The wellknown connection. A big tree", page.words(TextRange(0, source.size)))
     }
 
+    @Test fun theWholePageLiesAroundAWord() {
+        val passage = page.around(page.letters.wordAt(75f, 25f))!!
+        assertEquals("The wellknown connection. A big tree", passage.text)
+        assertEquals("connection", passage.text.substring(passage.start, passage.end))
+        assertNull(page.around(TextRange(source.size, source.size + 3)))
+    }
+
     @Test fun aSearchFindsTheSamePlacesAsInTheWholeBook() {
         assertEquals(listOf(TextRange(at("known con-") + 6, at("nection.") + 7)), page.find("Connection"))
         assertEquals("known", page.words(page.find("KNOWN").single()))

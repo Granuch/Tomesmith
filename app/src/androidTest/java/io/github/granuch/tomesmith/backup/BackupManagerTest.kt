@@ -21,6 +21,7 @@ import io.github.granuch.tomesmith.data.PageVisitEntity
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.ReadingSessionEntity
+import io.github.granuch.tomesmith.data.WordEntity
 import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.BookOrder
 import io.github.granuch.tomesmith.settings.LibraryGroup
@@ -197,23 +198,32 @@ class BackupManagerTest {
         val shelf = database.library().saveShelf(null, "Дача", listOf(id), setOf(id))
         database.notes().rate(id, 9, 1)
         database.notes().review(id, "Перечитать летом", 2)
+        val word = WordEntity(1, id, "бричка", "лёгкая повозка", "Он видел бричку.", 9, 6, 3, 9, null, null, 5)
+        database.notes().keep(word)
+        settings.setKeepWords(false)
         work { chooseFolder("folder") }
         database.library().removeCorrection(id)
         database.library().removeShelf(shelf)
         database.notes().rate(id, 2, 3)
         database.notes().review(id, "", 4)
+        database.notes().removeWord(1)
+        settings.setKeepWords(true)
         manager.restore(prepareNewest())
         val restored = AppDatabase.open(context, pending.path)
         assertEquals("Исправлено", restored.library().title(id))
         assertEquals(true, restored.library().shownBook(id).first()?.isOn(shelf))
         assertEquals("Дача", restored.library().shelves().first().single().name)
         assertEquals(9 to "Перечитать летом", restored.notes().review(id).first()?.let { it.rating to it.review })
+        assertEquals(listOf(word), restored.notes().words().first())
+        assertEquals(false, settings.keepWords.first())
         restored.close()
     }
 
     /** Versions 0.10.0 to 0.10.2 had the sixteenth version of the database. */
     @Test fun aBackupFromBeforeTheRatingsKeepsItsQuotes() = runBlocking {
+        settings.setKeepWords(false)
         restoreOld(16) { restored ->
+            assertEquals("What the old backup does not know stays as it is", false, settings.keepWords.first())
             assertEquals(listOf(QuoteColor.GREEN to "Чья она?", QuoteColor.BLUE to null), restored.notes().quotes(7).first().map { it.color to it.note })
             restored.notes().rate(7, 7, 1)
             assertEquals(7, restored.notes().review(7).first()?.rating)

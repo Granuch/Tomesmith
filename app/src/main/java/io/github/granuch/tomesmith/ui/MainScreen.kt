@@ -92,6 +92,10 @@ import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
 import io.github.granuch.tomesmith.library.VersionsScreen
 import io.github.granuch.tomesmith.library.VersionsViewModel
+import io.github.granuch.tomesmith.library.WordScreen
+import io.github.granuch.tomesmith.library.WordViewModel
+import io.github.granuch.tomesmith.library.WordsScreen
+import io.github.granuch.tomesmith.library.WordsViewModel
 import io.github.granuch.tomesmith.library.readPicture
 import io.github.granuch.tomesmith.library.withoutData
 import io.github.granuch.tomesmith.reader.Arrival
@@ -158,6 +162,10 @@ private data class BookSearchRoute(val query: String) : NavKey
 /** The quotes of all books when [bookId] is null. */
 @Serializable
 private data class QuotesRoute(val bookId: Long? = null) : NavKey
+
+/** A word that was looked up. */
+@Serializable
+private data class WordRoute(val wordId: Long) : NavKey
 
 @Serializable
 private data class BookRoute(val bookId: Long) : NavKey
@@ -237,6 +245,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                     val state by model.state.collectAsStateWithLifecycle()
                     val backupState by container.backups.state.collectAsStateWithLifecycle()
+                    val newVersion by container.updateWatch.sign.collectAsStateWithLifecycle(null)
+                    UpdateSteps(container)
                     state?.let {
                         LibraryScreen(
                             state = it,
@@ -245,6 +255,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                                 BackupState.BOOKS_FAILED -> R.string.backup_books_failed_notice
                                 BackupState.IDLE, BackupState.RUNNING -> null
                             },
+                            newVersion = newVersion?.toString(),
+                            onNewVersion = { newVersion?.let(container.appUpdater::offer) },
                             coverFile = container.covers::file,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onAbout = { id -> backStack.add(BookRoute(id)) },
@@ -425,6 +437,14 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     )
                 }
                 entry<QuotesRoute> { route ->
+                    var words by rememberSaveable { mutableStateOf(false) }
+                    val tabs = @Composable { TextTabs(listOf(stringResource(R.string.quotes), stringResource(R.string.words)), if (words) 1 else 0) { words = it == 1 } }
+                    if (words) {
+                        val model = viewModel { WordsViewModel(container.library, container.notes) }
+                        val all by model.state.collectAsStateWithLifecycle()
+                        all?.let { WordsScreen(it, onChoose = { id -> backStack.add(WordRoute(id)) }, tabs, padding) }
+                        return@entry
+                    }
                     val model = viewModel { QuotesViewModel(route.bookId, container.library, container.notes) }
                     val groups by model.state.collectAsStateWithLifecycle()
                     groups?.let {
@@ -434,6 +454,24 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onRemove = model::remove,
                             onBack = if (route.bookId == null) null else ({ backStack.remove(route) }),
                             contentPadding = padding,
+                            tabs = if (route.bookId == null) tabs else ({}),
+                        )
+                    }
+                }
+                entry<WordRoute> { route ->
+                    val model = viewModel { WordViewModel(route.wordId, container.library, container.notes) }
+                    val word by model.state.collectAsStateWithLifecycle()
+                    val lookUpApp by container.settings.lookUpApp.collectAsStateWithLifecycle(null)
+                    val close: () -> Unit = { backStack.remove(route) }
+                    word?.let { item ->
+                        WordScreen(
+                            item = item,
+                            lookUpApp = lookUpApp,
+                            onLookedUp = { app -> container.scope.launch { container.settings.setLookUpApp(app) } },
+                            onSave = { text, meaning -> model.save(text, meaning, close) },
+                            onOpen = if (item.here) ({ backStack.add(ReaderRoute(item.book.id, item.word.startOffset)) }) else null,
+                            onRemove = { model.remove(close) },
+                            onBack = close,
                         )
                     }
                 }
@@ -484,16 +522,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val transfer = viewModel { TransferViewModel(FbReader.open(context.contentResolver), container.transfer) }
                     val transferState by transfer.state.collectAsStateWithLifecycle()
                     val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
-                    val versionModel = viewModel { VersionViewModel(installedVersion(context.applicationContext)) }
+                    val versionModel = viewModel { VersionViewModel(installedVersion(context.applicationContext), container.updateWatch.known, container.updateWatch::ask) }
                     val newest by versionModel.state.collectAsStateWithLifecycle()
-                    val update by container.appUpdater.state.collectAsStateWithLifecycle()
-                    LifecycleResumeEffect(container) {
-                        container.appUpdater.onScreen.value = true
-                        onPauseOrDispose { container.appUpdater.onScreen.value = false }
-                    }
-                    val updateBackupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen: Uri? ->
-                        if (chosen != null) container.appUpdater.backUpInto(chosen.toString())
-                    }
+                    val checkUpdates by container.settings.checkUpdates.collectAsStateWithLifecycle(true)
                     theme?.let {
                         SettingsScreen(
                             theme = it,
@@ -504,6 +535,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             newest = newest,
                             onCheckVersion = versionModel::check,
                             onUpdate = container.appUpdater::offer,
+                            checkUpdates = checkUpdates,
+                            onCheckUpdates = { on -> container.scope.launch { container.settings.setCheckUpdates(on) } },
                             contentPadding = padding,
                             backup = {
                                 BackupSection(
@@ -518,12 +551,27 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                         )
                         TransferDialog(transferState, transfer::confirm, transfer::close)
                         RestoreDialog(step, restore::choose, restore::confirm, restore::close)
-                        UpdateDialog(update, container.appUpdater, backupFolder?.let(::folderName), onChooseFolder = { updateBackupPicker.launch(null) })
+                        UpdateSteps(container)
                     }
                 }
             },
         )
     }
+}
+
+/** Everything about an update that is going on, on the screen where it was begun. */
+@Composable
+private fun UpdateSteps(container: AppContainer) {
+    val update by container.appUpdater.state.collectAsStateWithLifecycle()
+    val backupFolder by container.settings.backupFolder.collectAsStateWithLifecycle(null)
+    LifecycleResumeEffect(container) {
+        container.appUpdater.onScreen.value = true
+        onPauseOrDispose { container.appUpdater.onScreen.value = false }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen: Uri? ->
+        if (chosen != null) container.appUpdater.backUpInto(chosen.toString())
+    }
+    UpdateDialog(update, container.appUpdater, backupFolder?.let(::folderName), onChooseFolder = { picker.launch(null) })
 }
 
 /** The form for one book. It is a screen of its own, and a part of the one that goes through several books. */

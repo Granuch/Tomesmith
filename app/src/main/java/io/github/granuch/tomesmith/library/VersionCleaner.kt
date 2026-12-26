@@ -13,6 +13,7 @@ import io.github.granuch.tomesmith.data.ReadingDao
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.TransferredBook
+import io.github.granuch.tomesmith.data.WordEntity
 import io.github.granuch.tomesmith.reader.BookOpener
 import java.io.IOException
 import kotlinx.coroutines.flow.first
@@ -25,7 +26,7 @@ class VersionCleaner(
     private val opener: BookOpener,
     private val remover: BookRemover,
 ) {
-    private class Marks(val bookmarks: List<BookmarkEntity>, val quotes: List<QuoteEntity>)
+    private class Marks(val bookmarks: List<BookmarkEntity>, val quotes: List<QuoteEntity>, val words: List<WordEntity>)
 
     /** Stops at the first version that cannot be deleted. Those before it are gone, and nothing about them is lost. */
     suspend fun clean(newest: Long, old: List<Long>): Removal {
@@ -41,7 +42,8 @@ class VersionCleaner(
             marks = old.associateWith { id ->
                 val bookmarks = notes.bookmarks(id).first()
                 val quotes = notes.quotes(id).first()
-                if (bookmarks.isEmpty() && quotes.isEmpty()) Marks(bookmarks, quotes) else placed(bookmarks, quotes, reading.position(id)?.bookLength, content())
+                val words = notes.wordsOf(id)
+                if (bookmarks.isEmpty() && quotes.isEmpty() && words.isEmpty()) Marks(bookmarks, quotes, words) else placed(bookmarks, quotes, words, reading.position(id)?.bookLength, content())
             }
         } catch (e: IOException) {
             Log.w("VersionCleaner", "The newest version cannot be read, so the old ones stay", e)
@@ -51,7 +53,7 @@ class VersionCleaner(
             val result = remover.remove(id)
             if (result != Removal.DONE) return result
             library.inherit(from = id, to = newest)
-            marks.getValue(id).let { notes.move(newest, it.bookmarks, it.quotes) }
+            marks.getValue(id).let { notes.move(newest, it.bookmarks, it.quotes, it.words) }
             if (id == last?.bookId && place != null) reading.takeOver(listOf(TransferredBook(place, BookStatus.READING)))
         }
         return Removal.DONE
@@ -62,7 +64,7 @@ class VersionCleaner(
         library.book(old.bookId)?.status == BookStatus.READING && old.bookLength > 0 && library.book(newest)?.status == BookStatus.PLANNED && reading.position(newest) == null
 
     /** The words decide about the new places. Where they are gone, the same part of the book has to do. */
-    private suspend fun placed(bookmarks: List<BookmarkEntity>, quotes: List<QuoteEntity>, oldLength: Int?, content: BookContent): Marks {
+    private suspend fun placed(bookmarks: List<BookmarkEntity>, quotes: List<QuoteEntity>, words: List<WordEntity>, oldLength: Int?, content: BookContent): Marks {
         val text = BookText(content)
         fun guess(offset: Int) = scaled(offset, oldLength ?: content.length, content.length)
         return Marks(
@@ -72,6 +74,14 @@ class VersionCleaner(
                 // On the page of a PDF the words are looked for when it is shown.
                 if (it.startLetter != null) return@map it.copy(startOffset = guess, endOffset = guess + 1)
                 val (start, end) = text.locate(it.text, guess) ?: (guess to guess)
+                it.copy(startOffset = start, endOffset = end)
+            },
+            words.map {
+                val guess = guess(it.startOffset)
+                if (it.startLetter != null) return@map it.copy(startOffset = guess, endOffset = guess + 1)
+                // The sentence tells the place from others with the same word.
+                val sentence = text.locate(it.sentence.trim('\u2026'), guess)?.first
+                val (start, end) = text.locate(it.found, near = sentence?.plus(it.foundAt) ?: guess) ?: (guess to guess)
                 it.copy(startOffset = start, endOffset = end)
             },
         )

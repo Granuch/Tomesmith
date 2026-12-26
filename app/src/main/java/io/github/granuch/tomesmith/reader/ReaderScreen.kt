@@ -72,8 +72,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.granuch.tomesmith.MainActivity
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.book.FoundWord
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.SearchResult
+import io.github.granuch.tomesmith.book.foundWord
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.library.ReviewEditor
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -244,6 +246,8 @@ private fun OpenedBook(
     /** The words that were selected when a panel was opened over them, and their place. */
     var selected by rememberSaveable { mutableStateOf("") }
     var selectedPlace by rememberSaveable(stateSaver = PlaceSaver) { mutableStateOf(QuotePlace(0, 0)) }
+    /** The word that is looked up, with its sentence; null for a longer piece of the text. */
+    var word by rememberSaveable(stateSaver = WordSaver) { mutableStateOf<FoundWord?>(null) }
     /** The quote that was tapped; null while a new one is made. */
     var quoteId by rememberSaveable { mutableStateOf<Long?>(null) }
     val quote = notes.quotes.find { it.id == quoteId }
@@ -424,9 +428,15 @@ private fun OpenedBook(
                     },
                     PanelAction(R.drawable.ic_copy, R.string.copy) { withSelected { _, words -> copy(context, words) } },
                     PanelAction(R.drawable.ic_look_up, R.string.look_up) {
-                        withSelected { _, words ->
-                            selected = words
-                            overlay = Overlay.LOOK_UP
+                        selection?.let { now ->
+                            scope.launch {
+                                selected = now.words ?: state.text.text(now.range.start, now.range.end)
+                                selectedPlace = now.place
+                                val around = if (now.page == null) state.text.around(now.range.start, now.range.end) else pager?.aroundSelection()
+                                word = around?.let { foundWord(it, state.book.content.language) }
+                                overlay = Overlay.LOOK_UP
+                                pager?.clearSelection()
+                            }
                         }
                     },
                     PanelAction(R.drawable.ic_share, R.string.share) {
@@ -533,7 +543,19 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.END },
             )
-            Overlay.LOOK_UP -> LookUpPanel(selected, notes.lookUpApp, actions::usedToLookUp, onClose = { overlay = Overlay.NONE })
+            Overlay.LOOK_UP -> {
+                val found = word
+                LookUpPanel(
+                    words = selected,
+                    last = notes.lookUpApp,
+                    onUsed = { app ->
+                        actions.usedToLookUp(app)
+                        if (found != null && notes.keepWords) actions.keepWord(selectedPlace, found)
+                    },
+                    onClose = { overlay = Overlay.NONE },
+                    below = if (found == null) null else ({ KeepWordSwitch(found.word, notes.keepWords, actions::setKeepWords) }),
+                )
+            }
             Overlay.NOTE -> NotePanel(
                 note = state.book.content.notes[note].orEmpty(),
                 text = text,
@@ -800,6 +822,11 @@ private fun KeepScreenOn(page: Page?) {
         onDispose { view.keepScreenOn = false }
     }
 }
+
+private val WordSaver = listSaver<FoundWord?, Any>(
+    save = { word -> word?.let { listOf(it.word, it.sentence, it.at) }.orEmpty() },
+    restore = { if (it.isEmpty()) null else FoundWord(it[0] as String, it[1] as String, it[2] as Int) },
+)
 
 private val PlaceSaver = listSaver<QuotePlace, Int>(
     save = { listOf(it.start, it.end) + it.letters?.let { letters -> listOf(letters.start, letters.end) }.orEmpty() },

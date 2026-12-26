@@ -6,12 +6,11 @@ import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The newest release is found here, for the app and for a browser. */
 const val LATEST_RELEASE = "https://github.com/Granuch/Tomesmith/releases/latest"
@@ -37,7 +36,7 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int, val beta: 
     }
 }
 
-/** Asks GitHub which release is the newest, only when the user taps the button. Nothing about the user or the phone goes along. */
+/** Asks GitHub which release is the newest; see `UpdateWatch` for when. Nothing about the user or the phone goes along. */
 fun latestRelease(): AppVersion {
     val connection = URL(LATEST_RELEASE).openConnection() as HttpURLConnection
     try {
@@ -69,17 +68,21 @@ sealed interface VersionState {
     data object Failed : VersionState
 }
 
-/** [installed] is the version of this app, as Android knows it. */
-class VersionViewModel(private val installed: String, private val latest: () -> AppVersion = ::latestRelease) : ViewModel() {
+/** [installed] is the version of this app, as Android knows it, and [known] a newer one that was found before. */
+class VersionViewModel(private val installed: String, known: Flow<AppVersion?>, private val ask: suspend () -> AppVersion) : ViewModel() {
     private val _state = MutableStateFlow<VersionState>(VersionState.Unknown)
     val state: StateFlow<VersionState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch { known.collect { if (it != null && _state.value != VersionState.Checking) _state.value = VersionState.Newer(it) } }
+    }
 
     fun check() {
         if (_state.value == VersionState.Checking) return
         _state.value = VersionState.Checking
         viewModelScope.launch {
             _state.value = try {
-                compare(withContext(Dispatchers.IO) { latest() })
+                compare(ask())
             } catch (e: IOException) {
                 Log.w("VersionViewModel", "The newest version is not known", e)
                 VersionState.Failed

@@ -294,6 +294,34 @@ data class BookReviewEntity(@PrimaryKey val bookId: Long, val rating: Int?, val 
 
 const val BEST_RATING = 10
 
+/**
+ * A word that the user has looked up, with the [sentence] in which it was found. It is stored as well, so the word
+ * stays useful without its book. [word] and [meaning] can be changed by the user; [foundAt] and [foundLength] say where
+ * the word is in the sentence, in the form that it has there. The places in the book are the same as in a [QuoteEntity].
+ */
+@Entity(
+    tableName = "word",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+    indices = [Index("bookId")],
+)
+data class WordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: Long,
+    val word: String,
+    val meaning: String?,
+    val sentence: String,
+    val foundAt: Int,
+    val foundLength: Int,
+    val startOffset: Int,
+    val endOffset: Int,
+    val startLetter: Int?,
+    val endLetter: Int?,
+    val createdAt: Long,
+) {
+    /** The word as it is in the sentence. */
+    val found: String get() = sentence.substring(foundAt, foundAt + foundLength)
+}
+
 /** A book with a star. */
 @Entity(
     tableName = "favorite",

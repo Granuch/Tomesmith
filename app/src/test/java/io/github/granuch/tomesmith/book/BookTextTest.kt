@@ -22,6 +22,21 @@ class BookTextTest {
     /** The text that a browser would see at the place of the hit. */
     private fun BookContent.at(hit: SearchHit) = parts.joinToString("") { it.plainText() }.substring(hit.start, hit.end)
 
+    @Test fun aParagraphLiesAroundAWord() = runBlocking {
+        val content = content {
+            paragraph("First one.")
+            image("map")
+            paragraph("A sec\u00ADond one. And more.")
+        }
+        val text = BookText(content)
+        val hit = text.find("second").hits.single()
+        val passage = text.around(hit.start, hit.end)!!
+        assertEquals("sec\u00ADond", passage.text.substring(passage.start, passage.end))
+        assertEquals("A sec\u00ADond one. And more.", passage.text)
+        assertEquals("A picture has no words", null, text.around(10, 11))
+        assertEquals("Only as far as the paragraph goes", Passage("First one.", 6, 10), text.around(6, 99))
+    }
+
     @Test fun placesMatchThePage() {
         val content = content {
             startBlock(Block.TITLE)

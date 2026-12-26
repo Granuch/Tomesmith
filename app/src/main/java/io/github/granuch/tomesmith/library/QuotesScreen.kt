@@ -51,9 +51,9 @@ import io.github.granuch.tomesmith.ui.label
 import io.github.granuch.tomesmith.ui.shareFile
 import kotlinx.coroutines.launch
 
-/** Quotes under the names of their books. [onBack] is null when this is a tab and not the page of one book. */
+/** Quotes under the names of their books. [onBack] is null when this is a tab and not the page of one book. Then [tabs] lead to the words. */
 @Composable
-fun QuotesScreen(all: List<BookQuotes>, onOpen: (bookId: Long, offset: Int) -> Unit, onRemove: (Long) -> Unit, onBack: (() -> Unit)?, contentPadding: PaddingValues) {
+fun QuotesScreen(all: List<BookQuotes>, onOpen: (bookId: Long, offset: Int) -> Unit, onRemove: (Long) -> Unit, onBack: (() -> Unit)?, contentPadding: PaddingValues, tabs: @Composable () -> Unit = {}) {
     val direction = LocalLayoutDirection.current
     var chosen by rememberSaveable { mutableStateOf<QuoteColor?>(null) }
     val colors = remember(all) { all.flatMapTo(sortedSetOf<QuoteColor>()) { group -> group.quotes.map { it.color } }.toList() }
@@ -73,6 +73,7 @@ fun QuotesScreen(all: List<BookQuotes>, onOpen: (bookId: Long, offset: Int) -> U
             if (groups.size > 1) ExportButton(groups, title = null)
             if (all.isNotEmpty()) MenuButton(R.drawable.ic_search, R.string.quotes_search, { searching = true })
         }
+        tabs()
         if (colors.size > 1) QuoteColors(colors, color, onChoose = { chosen = if (it == color) null else it }, Modifier.padding(horizontal = 8.dp))
         if (groups.isEmpty()) Text(stringResource(if (all.isEmpty()) R.string.no_quotes else R.string.search_nothing), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {

@@ -27,7 +27,7 @@ Android 13 or later
 <tr><td><b>Makes PDF readable</b></td><td>The empty margins are cut off, pages turn or scroll, and the whole book can be searched. The table of contents, links, quotes and files with a password work too</td></tr>
 <tr><td><b>Keeps order</b></td><td>Authors, genres, status and shelves of your own. Series with a page for each and the next volume one tap away. Favorites with a star. One search looks into the text of all books. Wrong titles, authors and covers can be corrected without changing the file, also with the help of an open catalogue</td></tr>
 <tr><td><b>Feels like a book</b></td><td>Fonts, spacing, margins and four page colors, for all books or for one. Warmer light in the evening. Pages turn by themselves at your own speed when you like. The number of the page and of all pages below the text. Footnotes open over the page, one tap leads back after a jump, and pictures open on the whole screen</td></tr>
-<tr><td><b>Remembers</b></td><td>What you thought of a book: a rating from 1 to 10 and a short review. Bookmarks, quotes in four colors and your own notes, all of them searchable. Quotes can be shared as text or as a picture, or saved as Markdown. Words can be looked up in the dictionary on your phone</td></tr>
+<tr><td><b>Remembers</b></td><td>What you thought of a book: a rating from 1 to 10 and a short review. Bookmarks, quotes in four colors and your own notes, all of them searchable. Quotes can be shared as text or as a picture, or saved as Markdown. Words that you look up in the dictionary on your phone are kept with their sentence</td></tr>
 <tr><td><b>Counts honestly</b></td><td>Time by day, week, month and year, your speed, a calendar, when you will probably finish, and a shelf with the books of every year. No goals and no streaks</td></tr>
 <tr><td><b>Gets books easily</b></td><td>From a folder, from other apps, or from any browser in the same Wi-Fi</td></tr>
 <tr><td><b>Loses nothing</b></td><td>A backup every day into a folder of your choice, together with the books that only the app has. Progress can be taken over from FBReader</td></tr>
@@ -35,7 +35,7 @@ Android 13 or later
 
 ## Your data stays yours
 
-Everything is stored on the phone. Tomesmith never goes online by itself: it listens in your Wi-Fi only while you receive books, asks GitHub for a new version and downloads it only when you tap the button, and sends the title of a book, or a few words from it, to a catalogue only when you look it up. Books are never changed, and nothing is deleted unless you do it.
+Everything is stored on the phone. Tomesmith goes online by itself for one thing only: at most once a day it asks GitHub whether there is a new version. GitHub learns nothing about you or your books, only the internet address of the phone, as every website does, and you can switch it off in the settings. Everything else waits for your tap: a new version is downloaded only when you want it, the title of a book, or a few words from it, goes to a catalogue only when you look it up, and Tomesmith listens in your Wi-Fi only while you receive books. Books are never changed, and nothing is deleted unless you do it.
 
 ## Install
 
@@ -43,7 +43,7 @@ Everything is stored on the phone. Tomesmith never goes online by itself: it lis
 2. Open it. Android asks once whether the browser may install apps.
 3. Choose the folder with your books.
 
-Later versions come from the app itself: **Settings**, then **Check for a new version**. Tomesmith downloads the new version, checks that it is genuine, makes a backup, and hands it to Android. Updates install over the old version and keep everything. [Obtainium](https://github.com/ImranR98/Obtainium) can also install them for you.
+Later versions come from the app itself: a small sign in the library tells that there is one, and **Settings**, then **Check for a new version**, looks for it at once. Tomesmith downloads the new version, checks that it is genuine, makes a backup, and hands it to Android. Updates install over the old version and keep everything. [Obtainium](https://github.com/ImranR98/Obtainium) can also install them for you.
 
 ## More
 

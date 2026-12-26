@@ -8,9 +8,20 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Rate a book from 1 to 10 and write a short review, on the page of the book or right after its last page. One more tap on the same number takes the rating away.
 - Both stay when the file of the book is gone, move to a newer version of the book, and are part of every backup.
 
+### Words
+- Words that you look up while reading are kept with their sentence, in “Quotes” under the new tab “Words”. A piece of the text with more than three words is not kept, and a word only once for every book. The switch is in “Look up”.
+- Give a word its form in the dictionary and a meaning in your own words, search in all of them, and go back to the place in the book.
+
 ### Statistics
 - Your year in books: open it from “Year” in the statistics. All books that you have finished stand on a shelf, thicker the more time you spent on them and with your rating. Below it are the book and the month with the most reading, the longest session, your usual hour, and the best rated books.
 - Finished books of which Tomesmith does not know when you read them, for example those from another reader, can get a year without a day. They count in that year only.
+
+### Updates
+- Tomesmith now looks for a new version by itself. Until now it never went online without a tap; from this version on it asks GitHub at most once a day whether there is a new one. Nothing about you or your books is sent, and nothing is downloaded before you tap “Update”. The switch is in the settings, under “About Tomesmith”.
+- When there is a new version, a small sign with its number stays in the library. It never covers a book. A tap shows what is new.
+
+### Fixed
+- While a text is scrolled, the beginning of a chapter that came to the screen a little late could be missing in the statistics, although it was read.
 
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.

@@ -32,6 +32,7 @@ import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.ScreenHeader
 import io.github.granuch.tomesmith.ui.SectionTitle
+import io.github.granuch.tomesmith.ui.SwitchRow
 import io.github.granuch.tomesmith.ui.browse
 
 @Composable
@@ -44,6 +45,8 @@ fun SettingsScreen(
     newest: VersionState,
     onCheckVersion: () -> Unit,
     onUpdate: (AppVersion) -> Unit,
+    checkUpdates: Boolean,
+    onCheckUpdates: (Boolean) -> Unit,
     contentPadding: PaddingValues,
     backup: @Composable () -> Unit,
     catalog: @Composable () -> Unit,
@@ -89,7 +92,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         SectionTitle(stringResource(R.string.settings_about))
-        About(newest, onCheckVersion, onUpdate)
+        About(newest, onCheckVersion, onUpdate, checkUpdates, onCheckUpdates)
         Spacer(Modifier.height(20.dp))
     }
 }
@@ -117,7 +120,7 @@ private fun Choice(name: String, selected: Boolean, onChoose: () -> Unit) {
 }
 
 @Composable
-private fun About(newest: VersionState, onCheck: () -> Unit, onUpdate: (AppVersion) -> Unit) {
+private fun About(newest: VersionState, onCheck: () -> Unit, onUpdate: (AppVersion) -> Unit, daily: Boolean, onDaily: (Boolean) -> Unit) {
     val context = LocalContext.current
     val version = remember(context) { installedVersion(context) }
     Text(stringResource(R.string.settings_version, version))
@@ -144,7 +147,8 @@ private fun About(newest: VersionState, onCheck: () -> Unit, onUpdate: (AppVersi
     } else {
         ActionButton(stringResource(R.string.version_check), onCheck, enabled = newest != VersionState.Checking)
     }
-    Text(stringResource(R.string.version_about), Modifier.padding(top = 8.dp, bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    SwitchRow(stringResource(R.string.version_daily), daily, onDaily, Modifier.padding(top = 8.dp))
+    Text(stringResource(if (daily) R.string.version_about_daily else R.string.version_about), Modifier.padding(bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.settings_license), color = MaterialTheme.colorScheme.onSurfaceVariant)
     val page = stringResource(R.string.project_page)
     LinkText(page) { browse(context, "https://$page") }
@@ -159,7 +163,7 @@ private fun LinkText(text: String, onClick: () -> Unit) {
 }
 
 /** The name of the published app for Android. A debug build has another one. */
-private const val RELEASED_APP = "io.github.granuch.tomesmith"
+internal const val RELEASED_APP = "io.github.granuch.tomesmith"
 
 fun installedVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 

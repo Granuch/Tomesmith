@@ -38,6 +38,25 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theEighteenthVersionKeepsYearsAndLearnsWords() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 18)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        assertEquals(listOf(8L), database.reading().leftOut().first())
+        assertEquals(BookReviewEntity(7, 9, "Ещё раз", 23), database.notes().review(7).first())
+        assertEquals(emptyList<WordEntity>(), database.notes().words().first())
+        val word = WordEntity(1, 7, "бричка", null, "Ехала бричка.", 6, 6, 120, 126, null, null, 24)
+        database.notes().keep(word)
+        assertEquals(listOf(word), database.notes().words().first())
+        assertEquals(listOf(7L), library.booksWithWords().first().map { it.id })
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theSeventeenthVersionKeepsRatingsAndDaysAndLearnsYears() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 17)

@@ -3,12 +3,14 @@ package io.github.granuch.tomesmith.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.BookText
+import io.github.granuch.tomesmith.book.FoundWord
 import io.github.granuch.tomesmith.data.BookReviewEntity
 import io.github.granuch.tomesmith.data.BookmarkEntity
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.QuoteEntity
+import io.github.granuch.tomesmith.data.WordEntity
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.File
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +29,8 @@ data class BookNotes(
     val bookId: Long = 0,
     val cover: File? = null,
     val review: BookReviewEntity? = null,
+    /** Whether a word is kept when it is looked up. */
+    val keepWords: Boolean = true,
 )
 
 /** Where words are: characters of the text, or a page of a PDF and its [letters]. */
@@ -54,6 +58,11 @@ interface NoteActions {
 
     fun usedToLookUp(app: String)
 
+    fun setKeepWords(on: Boolean)
+
+    /** Puts a word that is looked up into the user's own list, once for every book. */
+    fun keepWord(place: QuotePlace, found: FoundWord)
+
     /** What the user thinks of the whole book. Null takes the rating away. */
     fun rate(rating: Int?)
 
@@ -64,7 +73,7 @@ interface NoteActions {
 class NotesViewModel(private val bookId: Long, private val notes: NotesDao, library: LibraryDao, private val settings: SettingsStore, coverFile: (String) -> File) : ViewModel(), NoteActions {
     val state: StateFlow<BookNotes> = combine(notes.bookmarks(bookId), notes.quotes(bookId), library.shownBook(bookId), settings.lookUpApp, notes.review(bookId)) { bookmarks, quotes, book, app, review ->
         BookNotes(bookmarks, quotes, book?.authors, app, bookId, book?.coverFile?.let(coverFile), review)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookNotes())
+    }.combine(settings.keepWords) { notes, keep -> notes.copy(keepWords = keep) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookNotes())
 
     override fun toggleBookmark(page: Page, text: BookText?) {
         viewModelScope.launch {
@@ -104,6 +113,18 @@ class NotesViewModel(private val bookId: Long, private val notes: NotesDao, libr
 
     override fun usedToLookUp(app: String) {
         viewModelScope.launch { settings.setLookUpApp(app) }
+    }
+
+    override fun setKeepWords(on: Boolean) {
+        viewModelScope.launch { settings.setKeepWords(on) }
+    }
+
+    override fun keepWord(place: QuotePlace, found: FoundWord) {
+        val word = WordEntity(
+            bookId = bookId, word = found.word, meaning = null, sentence = found.sentence, foundAt = found.at, foundLength = found.word.length,
+            startOffset = place.start, endOffset = place.end, startLetter = place.letters?.start, endLetter = place.letters?.end, createdAt = System.currentTimeMillis(),
+        )
+        viewModelScope.launch { notes.keep(word) }
     }
 
     override fun rate(rating: Int?) {
