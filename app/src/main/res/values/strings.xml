@@ -82,6 +82,8 @@
     <string name="book_status">Status</string>
     <!-- With a date. -->
     <string name="finish_on">Finished on %1$s</string>
+    <!-- With a year, when the day is not known. -->
+    <string name="finish_in">Finished in %1$s</string>
     <string name="finish_add">Add the day when you finished it</string>
     <string name="finish_another">Add another day</string>
     <string name="finish_title">When did you finish it?</string>
@@ -341,7 +343,7 @@
     <string name="span_calendar">Calendar</string>
     <string name="period_earlier">Earlier</string>
     <string name="period_later">Later</string>
-    <string name="period_empty">Nothing was read in this time.</string>
+    <string name="period_empty">No reading time was recorded in this period.</string>
     <string name="today">Today</string>
     <!-- Labels under a time, for example "5 h 12 min / in this week". -->
     <string name="time_read">of reading</string>
@@ -394,6 +396,46 @@
     <string name="finished">Finished</string>
     <!-- Above the books that were read to the end in a month or a year. -->
     <string name="finished_books">Finished books</string>
+    <!-- The page about a year; with the year, for example "2026 in books". -->
+    <string name="year_title">%1$s in books</string>
+    <string name="year_about">Your shelf and the highlights</string>
+    <!-- Below the number of books. -->
+    <plurals name="year_finished">
+        <item quantity="one">finished book</item>
+        <item quantity="other">finished books</item>
+    </plurals>
+    <!-- With a date. -->
+    <string name="year_since">Tomesmith counts your time since %1$s.</string>
+    <!-- Two months. -->
+    <string name="year_months">%1$s to %2$s</string>
+    <!-- Below a shelf with books of which only the year is known. -->
+    <string name="year_no_day">Without a day</string>
+    <string name="year_shelf_about">The thicker the book, the more time you spent on it in Tomesmith.</string>
+    <string name="year_shelf_ratings">The number is your rating.</string>
+    <string name="year_short">The year in short</string>
+    <string name="year_most">Most time</string>
+    <string name="year_longest">Longest session</string>
+    <string name="year_month">Month with the most reading</string>
+    <string name="year_hour">Usual hour</string>
+    <!-- Two times of the day. -->
+    <string name="year_hours">%1$s to %2$s</string>
+    <!-- Before the books with the highest rating of the year, for example "Rated 10". -->
+    <string name="year_best">Rated %1$d</string>
+    <!-- A book or a month, and a time, for example "Dracula, 14 h 5 min". -->
+    <string name="title_and_value">%1$s, %2$s</string>
+    <plurals name="undated_found">
+        <item quantity="one">%d finished book is not in any year, because Tomesmith does not know when you read it.</item>
+        <item quantity="other">%d finished books are not in any year, because Tomesmith does not know when you read them.</item>
+    </plurals>
+    <string name="undated_add">Add the year</string>
+    <string name="undated_title">When did you read them?</string>
+    <string name="undated_about">The year is enough. A book with only a year is counted in that year, but in no month and on no day.</string>
+    <!-- An earlier year. -->
+    <string name="undated_earlier">Earlier</string>
+    <string name="undated_year">In which year?</string>
+    <string name="undated_day">Choose the day</string>
+    <string name="undated_leave_out">Leave it out</string>
+    <string name="undated_take_in">Do not leave it out</string>
 
     <string name="text_settings">Text settings</string>
     <string name="text_sample">Aa</string>

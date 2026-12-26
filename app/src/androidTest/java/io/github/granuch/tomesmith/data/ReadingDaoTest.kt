@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookFormat
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -61,6 +62,38 @@ class ReadingDaoTest {
         read(16_000, 0, 200)
         reading.finish(7, 17_000, "UTC", length = 500)
         assertEquals("What was read before the last time does not count again", listOf(10_000L, 15_000L), days())
+    }
+
+    @Test fun aYearWithoutADayIsNoLastTime() = runBlocking {
+        suspend fun finishes() = reading.finishesOf(7).first().map { it.finishedAt to it.yearOnly }
+        val year = BookFinishEntity.inYear(2026, bookId = 7)
+        reading.saveFinish(year)
+        reading.finish(7, 5_000, "UTC", length = 500)
+        assertEquals("60 of 500 were read here, so the end was only looked at", listOf(year.finishedAt to true), finishes())
+        // Long before the day that stands for the year.
+        reading.addVisit(PageVisitEntity(sessionId = 1, openedAt = 6_000, shownMs = 5_000, countedMs = 5_000, startOffset = 60, endOffset = 400))
+        reading.finish(7, 7_000, "UTC", length = 500)
+        assertEquals(listOf(7_000L to false, year.finishedAt to true), finishes())
+        reading.finish(7, 8_000, "UTC", length = 500)
+        assertEquals("Now there is a last time", 2, finishes().size)
+    }
+
+    @Test fun finishedBooksWithoutADayAreAskedForUntilThereIsAnAnswer() = runBlocking {
+        suspend fun undated() = database.library().undatedBooks().first().map { it.id }
+        assertEquals("One is being read, the other has no file", emptyList<Long>(), undated())
+        reading.setStatus(7, BookStatus.FINISHED)
+        assertEquals(listOf(7L), undated())
+        reading.answer(7, null, BookFinishEntity.inYear(2020, 7), leftOut = false)
+        val first = reading.finishesOf(7).first().single()
+        reading.answer(7, first, BookFinishEntity.on(LocalDate.of(2021, 3, 4), 7), leftOut = false)
+        assertEquals("Another answer replaces the first one", listOf(Triple(first.id, LocalDate.of(2021, 3, 4), false)), reading.finishesOf(7).first().map { Triple(it.id, it.day, it.yearOnly) })
+        assertEquals(emptyList<Long>(), undated())
+        reading.answer(7, reading.finishesOf(7).first().single(), null, leftOut = true)
+        assertEquals(Triple(0, listOf(7L), emptyList<Long>()), Triple(reading.finishesOf(7).first().size, reading.leftOut().first(), undated()))
+        database.library().inherit(from = 7, to = 8)
+        assertEquals("A new version of the book is left out too", listOf(7L, 8L), reading.leftOut().first().sorted())
+        reading.answer(7, null, null, leftOut = false)
+        assertEquals(listOf(7L), undated())
     }
 
     @Test fun aNewVersionOfABookTakesTheDaysOver() = runBlocking {

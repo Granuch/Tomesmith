@@ -38,6 +38,25 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theSeventeenthVersionKeepsRatingsAndDaysAndLearnsYears() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 17)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        val reading = database.reading()
+        assertEquals(BookReviewEntity(7, 9, "Ещё раз", 23), database.notes().review(7).first())
+        assertEquals("Every day of before is a day", listOf(BookFinishEntity(1, 8, 2500, "UTC", yearOnly = false)), reading.finishes().first())
+        assertEquals(emptyList<Long>(), reading.leftOut().first())
+        val year = BookFinishEntity.inYear(2019, bookId = 7)
+        reading.saveFinish(year)
+        assertEquals(listOf(year.copy(id = 2)), reading.finishesOf(7).first())
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theSixteenthVersionKeepsTheColorsAndLearnsRatings() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 16)

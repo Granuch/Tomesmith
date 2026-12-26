@@ -90,6 +90,15 @@ interface LibraryDao {
     @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM reading_session s WHERE s.bookId = b.id) OR EXISTS (SELECT 1 FROM book_finish e WHERE e.bookId = b.id)")
     fun readBooks(): Flow<List<LibraryBook>>
 
+    /** Finished books of which nobody knows when, for example those from another reader. An older version of a book has no file any more and is not asked for. */
+    @Query(
+        """
+        $BOOK_COLUMNS WHERE b.status = 'FINISHED' AND EXISTS (SELECT 1 FROM book_file f WHERE f.bookId = b.id)
+            AND NOT EXISTS (SELECT 1 FROM book_finish e WHERE e.bookId = b.id) AND NOT EXISTS (SELECT 1 FROM without_year w WHERE w.bookId = b.id)
+        """,
+    )
+    fun undatedBooks(): Flow<List<LibraryBook>>
+
     /** Books with quotes, also those whose file is gone. */
     @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM quote q WHERE q.bookId = b.id)")
     fun quotedBooks(): Flow<List<LibraryBook>>
@@ -164,6 +173,7 @@ interface LibraryDao {
         inheritReview(from, to)
         fillReview(from, to)
         moveFinishes(from, to)
+        inheritWithoutYear(from, to)
         if (bookText(to) == null) bookText(from)?.let { saveBookText(it.copy(bookId = to)) }
         if (correction(to) == null) correction(from)?.let { saveCorrection(it.copy(bookId = to)) }
     }
@@ -196,6 +206,9 @@ interface LibraryDao {
     /** Moved and not copied, or the statistics would count the book twice. */
     @Query("UPDATE book_finish SET bookId = :to WHERE bookId = :from")
     suspend fun moveFinishes(from: Long, to: Long)
+
+    @Query("INSERT OR IGNORE INTO without_year (bookId) SELECT :to FROM without_year WHERE bookId = :from")
+    suspend fun inheritWithoutYear(from: Long, to: Long)
 
     @Query("INSERT OR IGNORE INTO left_as_is (bookId) VALUES (:bookId)")
     suspend fun leaveAsIs(bookId: Long)

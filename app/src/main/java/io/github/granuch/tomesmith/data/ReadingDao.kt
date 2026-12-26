@@ -58,7 +58,8 @@ interface ReadingDao {
         if (last == null || readSince(bookId, last) >= length / 2) saveFinish(BookFinishEntity(bookId = bookId, finishedAt = time, zone = zone))
     }
 
-    @Query("SELECT MAX(finishedAt) FROM book_finish WHERE bookId = :bookId")
+    /** A year without a day says nothing about when it was, so then everything that was read here counts as later. */
+    @Query("SELECT MAX(CASE WHEN yearOnly THEN 0 ELSE finishedAt END) FROM book_finish WHERE bookId = :bookId")
     suspend fun lastFinish(bookId: Long): Long?
 
     @Query(
@@ -74,6 +75,22 @@ interface ReadingDao {
 
     @Query("DELETE FROM book_finish WHERE id = :id")
     suspend fun removeFinish(id: Long)
+
+    /** What the user says about a finished book without a day. [old] is what they have said before, and null for [new] takes it back. */
+    @Transaction
+    suspend fun answer(bookId: Long, old: BookFinishEntity?, new: BookFinishEntity?, leftOut: Boolean) {
+        if (new != null) saveFinish(new.copy(id = old?.id ?: 0)) else if (old != null) removeFinish(old.id)
+        if (leftOut) leaveOut(WithoutYearEntity(bookId)) else takeIn(bookId)
+    }
+
+    @Upsert
+    suspend fun leaveOut(book: WithoutYearEntity)
+
+    @Query("DELETE FROM without_year WHERE bookId = :bookId")
+    suspend fun takeIn(bookId: Long)
+
+    @Query("SELECT bookId FROM without_year")
+    fun leftOut(): Flow<List<Long>>
 
     @Query("SELECT * FROM book_finish ORDER BY finishedAt")
     fun finishes(): Flow<List<BookFinishEntity>>

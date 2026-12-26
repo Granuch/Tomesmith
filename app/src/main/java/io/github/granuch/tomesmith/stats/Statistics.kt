@@ -52,8 +52,8 @@ data class CurrentBook(val book: LibraryBook, val leftMs: Long?, val finish: Loc
 
 data class BookTime(val book: LibraryBook, val readMs: Long)
 
-/** A book that was read to the end. */
-data class FinishedBook(val book: LibraryBook, val date: LocalDate)
+/** A book that was read to the end. With [yearOnly] only the year of the [date] is known. */
+data class FinishedBook(val book: LibraryBook, val date: LocalDate, val yearOnly: Boolean = false)
 
 /** Everything that was ever read. */
 class History(
@@ -75,11 +75,13 @@ class History(
     val sessions: List<Session> = sessions.mapNotNull { session -> byId[session.bookId]?.let { Session(session.id, it, local(session.startedAt, session.zone), session.readMs) } }
     val totalMs: Long = moments.sumOf { it.readMs }
 
-    /** In the order of time. A book that was read again is there again. */
-    val finished: List<FinishedBook> = finishes.sortedBy { it.finishedAt }.mapNotNull { finish -> byId[finish.bookId]?.let { FinishedBook(it, local(finish.finishedAt, finish.zone).toLocalDate()) } }
+    /** In the order of time, and those without a day at the end of their year. A book that was read again is there again. */
+    val finished: List<FinishedBook> = finishes.sortedBy { it.finishedAt }
+        .mapNotNull { finish -> byId[finish.bookId]?.let { FinishedBook(it, local(finish.finishedAt, finish.zone).toLocalDate(), finish.yearOnly) } }
+        .sortedWith(compareBy({ it.date.year }, { it.yearOnly }))
 
     /** The first day with a book, or null when nothing was read yet. */
-    val firstDay: LocalDate? = (moments.map { it.date } + finished.map { it.date }).minOrNull()
+    val firstDay: LocalDate? = (moments.map { it.date } + finished.filter { !it.yearOnly }.map { it.date }).minOrNull()
 
     /** The five books that were read last and are not over yet. */
     fun current(today: LocalDate): List<CurrentBook> = byId.values
@@ -168,7 +170,7 @@ fun History.statistics(period: Period, today: LocalDate, firstDayOfWeek: DayOfWe
         hours = LongArray(24).also { hours -> inside.forEach { hours[it.quarter / 4] += it.readMs } }.asList(),
         books = books(inside),
         sessions = if (period.span == Span.DAY) sessions.sortedBy { it.start } else sessions.sortedByDescending { it.readMs }.take(3),
-        hasEarlier = firstDay?.let { it < period.start } == true,
+        hasEarlier = firstDay?.let { it < period.start } == true || period.span == Span.YEAR && finished.any { it.date < period.start },
         calendar = if (period.span == Span.CALENDAR) {
             List(period.days) { period.start.plusDays(it.toLong()) }.map { date -> byDate[date].orEmpty().let { all -> CalendarDay(date, all.sumOf { it.readMs }, books(all)) } }
         } else {
@@ -176,6 +178,10 @@ fun History.statistics(period: Period, today: LocalDate, firstDayOfWeek: DayOfWe
         },
         firstDay = firstDayOfWeek,
         wordsPerMinute = wordsPerMinute(inside),
-        finished = if (period.span == Span.MONTH || period.span == Span.YEAR) finished.filter { it.date in period } else emptyList(),
+        finished = when (period.span) {
+            Span.MONTH -> finished.filter { !it.yearOnly && it.date in period }
+            Span.YEAR -> finished.filter { it.date in period }
+            else -> emptyList()
+        },
     )
 }

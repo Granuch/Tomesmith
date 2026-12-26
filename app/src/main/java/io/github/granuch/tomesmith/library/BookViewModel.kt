@@ -26,7 +26,6 @@ import io.github.granuch.tomesmith.data.ShelfBookEntity
 import io.github.granuch.tomesmith.data.ShelfEntity
 import java.io.IOException
 import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,11 +61,9 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, p
         viewModelScope.launch { library.setStatus(bookId, status) }
     }
 
-    /** The user knows the day but not the hour, so it is noon. Null for [old] adds a day. */
+    /** Null for [old] adds a day. */
     fun setFinish(old: BookFinishEntity?, day: LocalDate) {
-        val zone = ZoneId.systemDefault()
-        val time = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
-        viewModelScope.launch { reading.saveFinish(BookFinishEntity(old?.id ?: 0, bookId, time, zone.id)) }
+        viewModelScope.launch { reading.saveFinish(BookFinishEntity.on(day, bookId, old?.id ?: 0)) }
     }
 
     fun removeFinish(finish: BookFinishEntity) {

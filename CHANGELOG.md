@@ -8,6 +8,10 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Rate a book from 1 to 10 and write a short review, on the page of the book or right after its last page. One more tap on the same number takes the rating away.
 - Both stay when the file of the book is gone, move to a newer version of the book, and are part of every backup.
 
+### Statistics
+- Your year in books: open it from “Year” in the statistics. All books that you have finished stand on a shelf, thicker the more time you spent on them and with your rating. Below it are the book and the month with the most reading, the longest session, your usual hour, and the best rated books.
+- Finished books of which Tomesmith does not know when you read them, for example those from another reader, can get a year without a day. They count in that year only.
+
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.
 

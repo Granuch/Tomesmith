@@ -11,6 +11,9 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.settings.BookText
 import io.github.granuch.tomesmith.book.TextEncoding
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** The colors that a quote can have. All quotes were blue before there was a choice. */
 enum class QuoteColor { BLUE, YELLOW, GREEN, RED }
@@ -183,6 +186,7 @@ data class ReadingSessionEntity(
 /**
  * A day on which a book was read to the end. A book that was read again has several, and one that was finished
  * in another reader has none until the user adds it. [zone] is the time zone where it happened.
+ * With [yearOnly] the user knows the year but not the day, and [finishedAt] is somewhere in the middle of that year.
  */
 @Entity(
     tableName = "book_finish",
@@ -194,7 +198,27 @@ data class BookFinishEntity(
     val bookId: Long,
     val finishedAt: Long,
     val zone: String,
+    @ColumnInfo(defaultValue = "0") val yearOnly: Boolean = false,
+) {
+    val day: LocalDate get() = Instant.ofEpochMilli(finishedAt).atZone(ZoneId.of(zone)).toLocalDate()
+
+    companion object {
+        /** The user knows the day but not the hour, so it is noon. */
+        fun on(day: LocalDate, bookId: Long, id: Long = 0, yearOnly: Boolean = false): BookFinishEntity {
+            val zone = ZoneId.systemDefault()
+            return BookFinishEntity(id, bookId, day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), zone.id, yearOnly)
+        }
+
+        fun inYear(year: Int, bookId: Long, id: Long = 0) = on(LocalDate.of(year, 7, 1), bookId, id, yearOnly = true)
+    }
+}
+
+/** A finished book that the user does not want to have in any year. */
+@Entity(
+    tableName = "without_year",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
 )
+data class WithoutYearEntity(@PrimaryKey val bookId: Long)
 
 /** One page that was shown. All statistics are derived from these rows. */
 @Entity(

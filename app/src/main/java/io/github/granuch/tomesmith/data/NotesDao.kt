@@ -70,6 +70,13 @@ interface NotesDao {
     @Query("SELECT * FROM book_review WHERE bookId = :bookId")
     fun review(bookId: Long): Flow<BookReviewEntity?>
 
+    @Query("SELECT * FROM book_review WHERE rating IS NOT NULL")
+    fun ratings(): Flow<List<BookReviewEntity>>
+
+    /** When every quote was made. */
+    @Query("SELECT createdAt FROM quote")
+    fun quoteTimes(): Flow<List<Long>>
+
     /** Null takes the rating away. The review stays as it is. */
     @Transaction
     suspend fun rate(bookId: Long, rating: Int?, time: Long) {
