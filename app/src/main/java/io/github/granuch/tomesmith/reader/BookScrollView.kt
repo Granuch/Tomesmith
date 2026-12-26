@@ -59,6 +59,13 @@ class BookScrollView(context: Context) : BookView(context) {
      */
     private var gliding = false
 
+    /** Taps from while the text was being laid out: how many screens forward (above 0) or back. */
+    private var waitingTurns = 0
+
+    /** The size for which the text was laid out. */
+    private var laidOutWidth = 0
+    private var laidOutHeight = 0
+
     override val isMoving get() = gliding
     override val isLoading get() = parts.values.any { it.height == 0 }
     override val readyParts: List<PartWeb> get() = parts.values.filter { it.height > 0 }
@@ -66,6 +73,7 @@ class BookScrollView(context: Context) : BookView(context) {
     override fun open(book: OpenBook, style: PageStyle, offset: Int) {
         this.book = book
         this.style = style
+        waitingTurns = 0
         anchor = offset
         setBackgroundColor(style.background.toColorInt())
         rebuild()
@@ -85,6 +93,7 @@ class BookScrollView(context: Context) : BookView(context) {
         stopGliding()
         clearSelection()
         anchor = offset
+        waitingTurns = 0
         reports++
         untold = false
         // Until the next parts are there, it could be seen below the text.
@@ -110,7 +119,10 @@ class BookScrollView(context: Context) : BookView(context) {
         // The parts reach over the edges while they move.
         clipBounds = Rect(0, 0, w, h)
         // Views must not be added in the middle of a layout pass.
-        post { rebuild() }
+        post {
+            // A bar of the system may have come and gone at once, and then every part still fits.
+            if (width == laidOutWidth && height == laidOutHeight && parts.isNotEmpty() && !isLoading) arrange() else rebuild()
+        }
     }
 
     private fun clear() {
@@ -130,6 +142,8 @@ class BookScrollView(context: Context) : BookView(context) {
         untold = false
         screenChanged()
         if (width == 0 || height == 0) return
+        laidOutWidth = width
+        laidOutHeight = height
         prepareCount()
         val shown = if (!keepShown) emptyList() else outgoing.ifEmpty { parts.values.filter { it.height > 0 } }
         parts.values.filter { it !in shown }.forEach { it.destroy() }
@@ -168,6 +182,11 @@ class BookScrollView(context: Context) : BookView(context) {
         measured(part.index, part.height)
         // It is what was asked for, or it fills the empty space at the bottom.
         if (!isMoving && onScreen().any { it.first == part }) rest(moved = false)
+        if (part.index == index && waitingTurns != 0) {
+            val turns = waitingTurns
+            waitingTurns = 0
+            turn(turns)
+        }
     }
 
     /** How much text there is below the screen; negative when it ends above the lower edge. */
@@ -252,6 +271,10 @@ class BookScrollView(context: Context) : BookView(context) {
     override fun turn(step: Int) {
         if (style == null) return
         pauseCounter()
+        if ((parts[index]?.height ?: 0) == 0) {
+            waitingTurns += step
+            return
+        }
         if (step > 0 && !gliding && isAtEnd) return onEnd()
         glide(step * screenStep().toFloat())
     }
