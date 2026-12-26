@@ -258,6 +258,18 @@ data class QuoteEntity(
     @ColumnInfo(defaultValue = "BLUE") val color: QuoteColor = QuoteColor.BLUE,
 )
 
+/**
+ * What the user thinks of a book. [rating] goes from 1 to [BEST_RATING]. Each of the two can be missing, and they
+ * are saved one at a time, so that one never erases the other.
+ */
+@Entity(
+    tableName = "book_review",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class BookReviewEntity(@PrimaryKey val bookId: Long, val rating: Int?, val review: String?, val changedAt: Long)
+
+const val BEST_RATING = 10
+
 /** A book with a star. */
 @Entity(
     tableName = "favorite",

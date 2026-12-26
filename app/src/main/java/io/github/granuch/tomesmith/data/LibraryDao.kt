@@ -153,7 +153,7 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun keepVersions(versions: List<VersionKeptEntity>)
 
-    /** Puts the book [to] on the shelves of [from] and gives it the corrections, the direction and the look, unless it has its own. */
+    /** Puts the book [to] on the shelves of [from] and gives it the corrections, the direction, the look and the opinion of the user, unless it has its own. */
     @Transaction
     suspend fun inherit(from: Long, to: Long) {
         inheritShelves(from, to)
@@ -161,6 +161,8 @@ interface LibraryDao {
         inheritFavorite(from, to)
         inheritCover(from, to)
         inheritLeftAsIs(from, to)
+        inheritReview(from, to)
+        fillReview(from, to)
         moveFinishes(from, to)
         if (bookText(to) == null) bookText(from)?.let { saveBookText(it.copy(bookId = to)) }
         if (correction(to) == null) correction(from)?.let { saveCorrection(it.copy(bookId = to)) }
@@ -177,6 +179,19 @@ interface LibraryDao {
 
     @Query("INSERT OR IGNORE INTO left_as_is (bookId) SELECT :to FROM left_as_is WHERE bookId = :from")
     suspend fun inheritLeftAsIs(from: Long, to: Long)
+
+    @Query("INSERT OR IGNORE INTO book_review (bookId, rating, review, changedAt) SELECT :to, rating, review, changedAt FROM book_review WHERE bookId = :from")
+    suspend fun inheritReview(from: Long, to: Long)
+
+    /** One version may have the rating and the other one the review. */
+    @Query(
+        """
+        UPDATE book_review SET rating = COALESCE(rating, (SELECT o.rating FROM book_review o WHERE o.bookId = :from)),
+            review = COALESCE(review, (SELECT o.review FROM book_review o WHERE o.bookId = :from))
+        WHERE bookId = :to
+        """,
+    )
+    suspend fun fillReview(from: Long, to: Long)
 
     /** Moved and not copied, or the statistics would count the book twice. */
     @Query("UPDATE book_finish SET bookId = :to WHERE bookId = :from")

@@ -12,6 +12,7 @@ import io.github.granuch.tomesmith.data.BookCorrectionEntity
 import io.github.granuch.tomesmith.data.BookDirectionEntity
 import io.github.granuch.tomesmith.data.BookFolder
 import io.github.granuch.tomesmith.data.BookIndexer
+import io.github.granuch.tomesmith.data.BookReviewEntity
 import io.github.granuch.tomesmith.data.BookRemover
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.BookmarkEntity
@@ -151,6 +152,26 @@ class VersionCleanerTest {
         cleaner.clean(newest, listOf(first))
         assertEquals(5, reading.position(newest)?.charOffset)
         assertEquals("New", library.title(newest))
+    }
+
+    @Test fun theOpinionOfTheUserMovesToTheNewestVersion() = runBlocking {
+        val (first, second, newest, _) = scan()
+        val notes = database.notes()
+        notes.rate(first, 4, 1)
+        notes.review(first, "About the first draft", 2)
+        notes.rate(second, 9, 3)
+        assertEquals(Removal.DONE, cleaner.clean(newest, listOf(second, first)))
+        assertEquals("The newer version comes first, and what it does not have comes from the older one", 9 to "About the first draft", notes.review(newest).first()?.let { it.rating to it.review })
+    }
+
+    @Test fun theOpinionAboutTheNewestVersionStays() = runBlocking {
+        val (first, _, newest, _) = scan()
+        val notes = database.notes()
+        notes.rate(first, 4, 1)
+        notes.review(first, "Old", 2)
+        notes.review(newest, "New", 3)
+        assertEquals(Removal.DONE, cleaner.clean(newest, listOf(first)))
+        assertEquals(BookReviewEntity(newest, 4, "New", 3), notes.review(newest).first())
     }
 
     @Test fun aVersionReadToTheEndSaysNothingAboutTheNewOne() = runBlocking {

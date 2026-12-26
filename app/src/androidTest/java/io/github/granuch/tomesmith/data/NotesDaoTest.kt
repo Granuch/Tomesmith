@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -79,6 +80,29 @@ class NotesDaoTest {
         notes.setColor(notes.quotes(7).first().last().id, QuoteColor.RED)
         notes.save(quote("Later", end = 30))
         assertEquals("A note does not change the color", listOf(Triple(20, QuoteColor.GREEN, "Mine"), Triple(30, QuoteColor.RED, "Later")), all())
+    }
+
+    @Test fun aRatingAndAReviewNeverEraseEachOther() = runBlocking {
+        suspend fun saved() = notes.review(7).first()?.let { it.rating to it.review }
+        notes.rate(7, 8, 1)
+        notes.review(7, "  Slow, but good.\n", 2)
+        assertEquals(8 to "Slow, but good.", saved())
+        notes.rate(7, 10, 3)
+        assertEquals(BookReviewEntity(7, 10, "Slow, but good.", 3), notes.review(7).first())
+        notes.rate(7, null, 4)
+        assertEquals("Only the rating is gone", null to "Slow, but good.", saved())
+        notes.rate(7, 1, 5)
+        notes.review(7, " ", 6)
+        assertEquals("Only the review is gone", 1 to null, saved())
+        assertEquals("The other book has none", null, notes.review(8).first())
+        notes.rate(7, null, 7)
+        assertEquals("Nothing is left to keep", null, notes.review(7).first())
+    }
+
+    @Test fun onlyRatingsThatExistAreSaved() = runBlocking {
+        notes.rate(7, 5, 1)
+        for (wrong in listOf(0, 11, -1)) assertThrows(IllegalArgumentException::class.java) { runBlocking { notes.rate(7, wrong, 2) } }
+        assertEquals(BookReviewEntity(7, 5, null, 1), notes.review(7).first())
     }
 
     @Test fun quotesOnOnePageAreToldApartByTheirLetters() = runBlocking {

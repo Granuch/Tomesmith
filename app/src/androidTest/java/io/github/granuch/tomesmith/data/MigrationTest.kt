@@ -38,6 +38,25 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theSixteenthVersionKeepsTheColorsAndLearnsRatings() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 16)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        val notes = database.notes()
+        assertEquals(listOf(QuoteColor.GREEN, QuoteColor.BLUE), notes.quotes(7).first().map { it.color })
+        assertEquals("Nobody has rated anything", listOf(null, null), listOf(7L, 8L).map { notes.review(it).first() })
+        notes.rate(7, 8, 21)
+        // Its file is gone, but it was read.
+        notes.review(8, "Без файла, но не забыта", 22)
+        assertEquals(listOf(BookReviewEntity(7, 8, null, 21), BookReviewEntity(8, null, "Без файла, но не забыта", 22)), listOf(7L, 8L).map { notes.review(it).first() })
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theFifteenthVersionKeepsTheQuotesAndLearnsTheirColors() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 15)

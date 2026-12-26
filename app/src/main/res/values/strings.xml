@@ -85,6 +85,14 @@
     <string name="finish_add">Add the day when you finished it</string>
     <string name="finish_another">Add another day</string>
     <string name="finish_title">When did you finish it?</string>
+    <string name="rating">Your rating</string>
+    <!-- What a screen reader says for one of the numbers, for example "8 out of 10". -->
+    <string name="rating_value">%1$d out of %2$d</string>
+    <string name="review_write">Write a review</string>
+    <string name="review_edit">Edit the review</string>
+    <string name="review_title">Your review</string>
+    <string name="review_hint">What do you think about the book?</string>
+    <string name="review_delete">Delete your review? Your rating stays.</string>
     <string name="book_annotation">Annotation</string>
     <string name="book_facts">Details</string>
     <string name="fact_genres">Genres</string>

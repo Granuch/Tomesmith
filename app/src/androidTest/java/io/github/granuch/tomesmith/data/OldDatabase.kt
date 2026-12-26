@@ -48,6 +48,7 @@ object OldDatabase {
             }
             if (version >= 14) connection.execSQL("INSERT INTO book_finish (id, bookId, finishedAt, zone) VALUES (1, 8, 2500, 'UTC')")
             if (version >= 15) connection.execSQL("INSERT INTO book_text (bookId, size) VALUES (7, 25)")
+            if (version >= 16) connection.execSQL("UPDATE quote SET color = 'GREEN' WHERE id = 4")
             if (version >= 3) {
                 connection.execSQL("INSERT INTO shelf (id, name) VALUES (5, 'Дача')")
                 connection.execSQL("INSERT INTO shelf_book (shelfId, bookId) VALUES (5, 7)")

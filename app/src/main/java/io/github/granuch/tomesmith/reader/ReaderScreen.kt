@@ -75,6 +75,7 @@ import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.SearchResult
 import io.github.granuch.tomesmith.data.QuoteColor
+import io.github.granuch.tomesmith.library.ReviewEditor
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.ui.ActionButton
@@ -91,7 +92,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, SHARE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, PICTURE, AUTO }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, SHARE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, REVIEW, PICTURE, AUTO }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -266,7 +267,11 @@ private fun OpenedBook(
     val closeOverlay: () -> Boolean = { (overlay != Overlay.NONE && overlay != Overlay.FOUND).also { if (it) overlay = Overlay.NONE } }
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
         // The list that led here may be the one of all books.
-        if (overlay == Overlay.FOUND && query == arrival?.query) onBack() else overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
+        if (overlay == Overlay.FOUND && query == arrival?.query) onBack() else overlay = when (overlay) {
+            Overlay.FOUND -> Overlay.SEARCH
+            Overlay.REVIEW -> Overlay.END
+            else -> Overlay.NONE
+        }
     }
     FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.NOTES || overlay == Overlay.SEARCH)
     KeepScreenOn(place.page)
@@ -518,7 +523,16 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
-            Overlay.END -> EndPanel(end, onClose = { overlay = Overlay.NONE })
+            Overlay.END -> EndPanel(end, notes.review, actions::rate, onReview = { overlay = Overlay.REVIEW }, onClose = { overlay = Overlay.NONE })
+            Overlay.REVIEW -> ReviewEditor(
+                title = state.book.title,
+                review = notes.review?.review,
+                onSave = {
+                    overlay = Overlay.END
+                    actions.review(it)
+                },
+                onClose = { overlay = Overlay.END },
+            )
             Overlay.LOOK_UP -> LookUpPanel(selected, notes.lookUpApp, actions::usedToLookUp, onClose = { overlay = Overlay.NONE })
             Overlay.NOTE -> NotePanel(
                 note = state.book.content.notes[note].orEmpty(),

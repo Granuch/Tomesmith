@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.BookText
+import io.github.granuch.tomesmith.data.BookReviewEntity
 import io.github.granuch.tomesmith.data.BookmarkEntity
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
@@ -25,6 +26,7 @@ data class BookNotes(
     val lookUpApp: String? = null,
     val bookId: Long = 0,
     val cover: File? = null,
+    val review: BookReviewEntity? = null,
 )
 
 /** Where words are: characters of the text, or a page of a PDF and its [letters]. */
@@ -51,11 +53,17 @@ interface NoteActions {
     fun removeQuote(id: Long)
 
     fun usedToLookUp(app: String)
+
+    /** What the user thinks of the whole book. Null takes the rating away. */
+    fun rate(rating: Int?)
+
+    /** An empty review is the same as none. */
+    fun review(words: String)
 }
 
 class NotesViewModel(private val bookId: Long, private val notes: NotesDao, library: LibraryDao, private val settings: SettingsStore, coverFile: (String) -> File) : ViewModel(), NoteActions {
-    val state: StateFlow<BookNotes> = combine(notes.bookmarks(bookId), notes.quotes(bookId), library.shownBook(bookId), settings.lookUpApp) { bookmarks, quotes, book, app ->
-        BookNotes(bookmarks, quotes, book?.authors, app, bookId, book?.coverFile?.let(coverFile))
+    val state: StateFlow<BookNotes> = combine(notes.bookmarks(bookId), notes.quotes(bookId), library.shownBook(bookId), settings.lookUpApp, notes.review(bookId)) { bookmarks, quotes, book, app, review ->
+        BookNotes(bookmarks, quotes, book?.authors, app, bookId, book?.coverFile?.let(coverFile), review)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookNotes())
 
     override fun toggleBookmark(page: Page, text: BookText?) {
@@ -96,6 +104,14 @@ class NotesViewModel(private val bookId: Long, private val notes: NotesDao, libr
 
     override fun usedToLookUp(app: String) {
         viewModelScope.launch { settings.setLookUpApp(app) }
+    }
+
+    override fun rate(rating: Int?) {
+        viewModelScope.launch { notes.rate(bookId, rating, System.currentTimeMillis()) }
+    }
+
+    override fun review(words: String) {
+        viewModelScope.launch { notes.review(bookId, words, System.currentTimeMillis()) }
     }
 }
 

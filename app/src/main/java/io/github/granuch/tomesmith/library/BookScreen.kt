@@ -1,16 +1,12 @@
 package io.github.granuch.tomesmith.library
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +17,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -33,7 +28,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,16 +37,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.TextEncoding
@@ -62,7 +52,9 @@ import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.isOwn
 import io.github.granuch.tomesmith.ui.CheckRow
 import io.github.granuch.tomesmith.ui.MenuButton
+import io.github.granuch.tomesmith.ui.RatingRow
 import io.github.granuch.tomesmith.ui.SectionTitle
+import io.github.granuch.tomesmith.ui.Segments
 import io.github.granuch.tomesmith.ui.dateAndTime
 import io.github.granuch.tomesmith.ui.dateOf
 import java.io.File
@@ -81,6 +73,8 @@ fun BookScreen(
     onStatus: (BookStatus) -> Unit,
     onFinish: (BookFinishEntity?, LocalDate) -> Unit,
     onRemoveFinish: (BookFinishEntity) -> Unit,
+    onRate: (Int?) -> Unit,
+    onReview: (String) -> Unit,
     onShelf: (Long, Boolean) -> Unit,
     onNewShelf: () -> Unit,
     onEncoding: (TextEncoding?) -> Unit,
@@ -93,6 +87,13 @@ fun BookScreen(
     contentPadding: PaddingValues,
 ) {
     val book = details.book
+    var writing by rememberSaveable { mutableStateOf(false) }
+    // Behind the editor, so that the page is at the same place afterwards.
+    val scroll = rememberScrollState()
+    if (writing) {
+        BackHandler { writing = false }
+        return ReviewEditor(book.title, details.review?.review, onSave = { writing = false; onReview(it) }, onClose = { writing = false })
+    }
     Column(Modifier.fillMaxSize().padding(contentPadding)) {
         Row {
             MenuButton(R.drawable.ic_back, R.string.back_to_library, onBack)
@@ -100,7 +101,7 @@ fun BookScreen(
             MenuButton(if (book.favorite) R.drawable.ic_star_set else R.drawable.ic_star, if (book.favorite) R.string.favorite_remove else R.string.favorite_add, { onFavorite(!book.favorite) })
             MenuButton(R.drawable.ic_edit, R.string.book_correct, onCorrect)
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Column(Modifier.verticalScroll(scroll).padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(4.dp))
             BookHead(book, coverFile, scan, onOpen, titleLines = Int.MAX_VALUE) {
                 if (book.series != null) {
@@ -113,8 +114,12 @@ fun BookScreen(
                 }
             }
             SectionTitle(stringResource(R.string.book_status))
-            Statuses(book.status, onStatus)
+            Segments(BookStatus.entries.map { stringResource(it.label) }, book.status.ordinal, { onStatus(BookStatus.entries[it]) })
             if (book.status == BookStatus.FINISHED || details.finishes.isNotEmpty()) Finishes(details.finishes, onFinish, onRemoveFinish)
+            SectionTitle(stringResource(R.string.rating))
+            RatingRow(details.review?.rating, onRate)
+            details.review?.review?.let { Text(it, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyLarge) }
+            TextButton({ writing = true }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(if (details.review?.review == null) R.string.review_write else R.string.review_edit)) }
             Shelves(details, onShelf, onNewShelf)
             if (details.quotes > 0) {
                 SectionTitle(stringResource(R.string.quotes))
@@ -130,37 +135,6 @@ fun BookScreen(
             if (book.format == BookFormat.TXT) Encoding(details.encoding, onEncoding)
             RemoveButton(details, onRemove)
             Spacer(Modifier.height(24.dp))
-        }
-    }
-}
-
-@Composable
-private fun Statuses(current: BookStatus, onChoose: (BookStatus) -> Unit) {
-    val shape = MaterialTheme.shapes.small
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape).selectableGroup()) {
-        BookStatus.entries.forEachIndexed { i, status ->
-            val selected = status == current
-            if (i > 0) VerticalDivider()
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .heightIn(min = 48.dp)
-                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background)
-                    .selectable(selected, role = Role.RadioButton, onClick = { onChoose(status) })
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(status.label),
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = if (selected) FontWeight.Bold else null,
-                    textAlign = TextAlign.Center,
-                    // With a large font the words shrink a little instead of being broken.
-                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize),
-                    maxLines = 1,
-                )
-            }
         }
     }
 }
