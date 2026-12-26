@@ -20,6 +20,9 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Tomesmith now looks for a new version by itself. Until now it never went online without a tap; from this version on it asks GitHub at most once a day whether there is a new one. Nothing about you or your books is sent, and nothing is downloaded before you tap “Update”. The switch is in the settings, under “About Tomesmith”.
 - When there is a new version, a small sign with its number stays in the library. It never covers a book. A tap shows what is new.
 
+### Fixed
+- While a text is scrolled, the beginning of a chapter that came to the screen a little late could be missing in the statistics, although it was read.
+
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.
 

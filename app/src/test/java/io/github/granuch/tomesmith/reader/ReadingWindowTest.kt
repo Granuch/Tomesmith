@@ -33,6 +33,29 @@ class ReadingWindowTest {
         assertEquals(Page(200, 300), at(200, jumped = true))
     }
 
+    /** Found by a slow emulator: the next chapter was laid out after the end of the last one had come to rest on the screen. */
+    @Test fun textThatAppearsLateIsNotSkipped() {
+        assertEquals(Page(0, 60), window.shown(Page(0, 60), 30, 1000, jumped = true))
+        assertNull("The rest of the screen is filled", window.shown(Page(0, 100), 50, 1000, jumped = true))
+        assertEquals("With what has appeared", Page(60, 190), window.shown(Page(90, 190), 140, 1000, jumped = false))
+    }
+
+    @Test fun aSmallMovementAndAStepLeaveNothingOut() {
+        at(300, jumped = true)
+        assertNull(at(330))
+        assertEquals(Page(400, 510), at(410))
+        assertNull(at(390))
+        assertEquals("The same on the way back", Page(290, 400), at(290))
+    }
+
+    @Test fun whatWasNeverOnTheScreenIsNotCounted() {
+        at(0, jumped = true)
+        assertEquals("A quick scroll", Page(101, 201), at(101))
+        assertEquals("A jump", Page(400, 500), at(400, jumped = true))
+        at(350, jumped = true)
+        assertEquals(Page(500, 600), at(500))
+    }
+
     @Test fun theLastLinesCountAtOnce() {
         at(880, jumped = true)
         assertEquals(Page(980, 1000), at(900))
