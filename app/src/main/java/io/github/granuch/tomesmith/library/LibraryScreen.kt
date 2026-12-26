@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -58,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.BrokenFile
@@ -194,7 +196,9 @@ private fun NewVersion(version: String, onClick: () -> Unit, modifier: Modifier)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(R.drawable.ic_update), null, Modifier.size(16.dp), color)
-            Text(version, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+            // A half of a number would be another version. With a large font it shrinks a little instead.
+            val style = MaterialTheme.typography.labelMedium
+            Text(version, color = color, fontWeight = FontWeight.SemiBold, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize), maxLines = 1, style = style)
         }
     }
 }
