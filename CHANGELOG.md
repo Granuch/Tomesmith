@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.10.2] - 2026-12-26
+
+Tomesmith can now update itself in the settings, without a detour through the browser.
 
 ### Updates
 - Tomesmith can update itself. When there is a new version, “Update” in the settings shows what is new, downloads it, and hands it to Android. You can cancel while it is downloading.
