@@ -87,7 +87,7 @@ fun YearScreen(year: YearInBooks, coverFile: (String) -> File, onBook: (Long) ->
             if (year.books.isNotEmpty()) {
                 item(key = "shelves") {
                     Bookcase(year.books, bookColors(year.books.map { it.book }, coverFile), locale, onBook)
-                    Hint(stringResource(R.string.year_shelf_about))
+                    if (year.books.any { it.readMs > 0 }) Hint(stringResource(R.string.year_shelf_about))
                     if (year.best.isNotEmpty()) Hint(stringResource(R.string.year_shelf_ratings))
                 }
             }
@@ -171,12 +171,12 @@ private fun Spine(item: YearBook, width: Dp, height: Dp, color: Color, measurer:
 private fun InShort(year: YearInBooks, locale: Locale) {
     val month = year.month
     val facts = listOfNotNull(
-        year.most?.let { R.string.year_most to stringResource(R.string.title_and_value, it.book.title, duration(it.readMs)) },
-        year.longest?.let { R.string.year_longest to stringResource(R.string.title_and_value, it.book.title, duration(it.readMs)) },
-        month?.let { R.string.year_month to stringResource(R.string.title_and_value, it.getDisplayName(NameStyle.FULL_STANDALONE, locale), duration(year.monthMs)) },
-        year.hour?.let { R.string.year_hour to stringResource(R.string.year_hours, "$it:00", "${(it + 1) % 24}:00") },
-        year.best.takeIf { it.isNotEmpty() }?.let { best -> R.string.year_best to stringResource(R.string.title_and_value, best.joinToString(", ") { it.book.title }, best.first().rating.toString()) },
-        if (year.quotes > 0) R.string.quotes to year.quotes.toString() else null,
+        year.most?.let { stringResource(R.string.year_most) to stringResource(R.string.title_and_value, it.book.title, duration(it.readMs)) },
+        year.longest?.let { stringResource(R.string.year_longest) to stringResource(R.string.title_and_value, it.book.title, duration(it.readMs)) },
+        month?.let { stringResource(R.string.year_month) to stringResource(R.string.title_and_value, it.getDisplayName(NameStyle.FULL_STANDALONE, locale), duration(year.monthMs)) },
+        year.hour?.let { stringResource(R.string.year_hour) to stringResource(R.string.year_hours, "$it:00", "${(it + 1) % 24}:00") },
+        year.best.firstOrNull()?.rating?.let { rating -> stringResource(R.string.year_best, rating) to year.best.joinToString(", ") { it.book.title } },
+        if (year.quotes > 0) stringResource(R.string.quotes) to year.quotes.toString() else null,
     )
     if (facts.isEmpty()) return
     Column {
@@ -184,7 +184,7 @@ private fun InShort(year: YearInBooks, locale: Locale) {
         for ((name, value) in facts) {
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(name), Modifier.weight(2f).alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(name, Modifier.weight(2f).alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, Modifier.weight(3f).alignByBaseline(), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
             }
         }

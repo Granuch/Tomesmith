@@ -106,16 +106,16 @@ fun StatisticsScreen(
                     HorizontalDivider()
                 }
             }
-            if (shown.finished.isNotEmpty()) {
-                item(key = "finished") {
-                    Heading(stringResource(R.string.finished_books), shown.finished.size.toString())
-                    for (finish in shown.finished) FinishLine(finish, locale, if (finish.yearOnly) null else ({ onShow(Span.DAY, finish.date) }))
-                }
-            }
             if (isYear && state.undated > 0) {
                 item(key = "undated") {
                     Text(pluralStringResource(R.plurals.undated_found, state.undated, state.undated), Modifier.padding(top = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onUndated, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.undated_add)) }
+                }
+            }
+            if (shown.finished.isNotEmpty()) {
+                item(key = "finished") {
+                    Heading(stringResource(R.string.finished_books), shown.finished.size.toString())
+                    for (finish in shown.finished) FinishLine(finish, locale, if (finish.yearOnly) null else ({ onShow(Span.DAY, finish.date) }))
                 }
             }
             if (shown.sessions.isNotEmpty() && !isCalendar) {

@@ -343,7 +343,7 @@
     <string name="span_calendar">Calendar</string>
     <string name="period_earlier">Earlier</string>
     <string name="period_later">Later</string>
-    <string name="period_empty">Nothing was read in this time.</string>
+    <string name="period_empty">No reading time was recorded in this period.</string>
     <string name="today">Today</string>
     <!-- Labels under a time, for example "5 h 12 min / in this week". -->
     <string name="time_read">of reading</string>
@@ -398,7 +398,7 @@
     <string name="finished_books">Finished books</string>
     <!-- The page about a year; with the year, for example "2026 in books". -->
     <string name="year_title">%1$s in books</string>
-    <string name="year_about">The shelf of the year, and what there is to remember</string>
+    <string name="year_about">Your shelf and the highlights</string>
     <!-- Below the number of books. -->
     <plurals name="year_finished">
         <item quantity="one">finished book</item>
@@ -419,8 +419,9 @@
     <string name="year_hour">Usual hour</string>
     <!-- Two times of the day. -->
     <string name="year_hours">%1$s to %2$s</string>
-    <string name="year_best">Best rated</string>
-    <!-- A book or a month, and a time or a rating, for example "Dracula, 14 h 5 min". -->
+    <!-- Before the books with the highest rating of the year, for example "Rated 10". -->
+    <string name="year_best">Rated %1$d</string>
+    <!-- A book or a month, and a time, for example "Dracula, 14 h 5 min". -->
     <string name="title_and_value">%1$s, %2$s</string>
     <plurals name="undated_found">
         <item quantity="one">%d finished book is not in any year, because Tomesmith does not know when you read it.</item>
