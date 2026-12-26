@@ -23,6 +23,7 @@ class UpdateWatchTest {
     private val directory = File(instrumentation.targetContext.cacheDir, "watch-test-${System.nanoTime()}").apply { mkdirs() }
     private val settings = SettingsStore.open(File(directory, "test.preferences_pb"))
     private val hour = 60 * 60_000L
+    private val job = Job()
     private var time = 1_798_000_000_000L
     private var online = true
 
@@ -34,8 +35,6 @@ class UpdateWatchTest {
     @After fun close() {
         directory.deleteRecursively()
     }
-
-    private val job = Job()
 
     private fun start(installed: String = "0.11.0", released: Boolean = true) = UpdateWatch(
         CoroutineScope(Dispatchers.Main + job), settings, installed, released, { online },
