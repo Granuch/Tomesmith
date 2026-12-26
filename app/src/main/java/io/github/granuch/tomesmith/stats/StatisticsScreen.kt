@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,8 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +65,8 @@ fun StatisticsScreen(
     onMove: (Int) -> Unit,
     onShow: (Span, LocalDate) -> Unit,
     onDelete: (Session) -> Unit,
+    onYear: (Int) -> Unit,
+    onUndated: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     val locale = Locale.forLanguageTag(stringResource(R.string.language))
@@ -76,14 +81,20 @@ fun StatisticsScreen(
         }
         TextTabs(Span.entries.map { stringResource(it.label) }, state.span.ordinal) { onSpan(Span.entries[it]) }
         val isCalendar = shown.period.span == Span.CALENDAR
-        val colors = if (isCalendar) bookColors(shown.books.map { it.book }, coverFile) else emptyMap()
+        val isYear = shown.period.span == Span.YEAR
+        val onShelf = if (isYear) shown.finished.map { it.book }.distinct().take(SHELF_PREVIEW) else emptyList()
+        val colors = if (isCalendar || onShelf.isNotEmpty()) bookColors(if (isCalendar) shown.books.map { it.book } else onShelf, coverFile) else emptyMap()
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
             item(key = "charts") {
                 PeriodLine(shown, locale, onMove)
+                // Below the totals, or below the words that there are none.
+                val inBooks = @Composable { if (isYear && (shown.readMs > 0 || shown.finished.isNotEmpty())) YearLine(shown.period.start.year, onShelf.mapNotNull { colors[it.id] }) { onYear(shown.period.start.year) } }
                 if (shown.readMs == 0L) {
                     Text(stringResource(R.string.period_empty), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    inBooks()
                 } else {
                     Totals(shown)
+                    inBooks()
                     if (isCalendar) Calendar(shown, colors, locale) { onShow(Span.DAY, it) } else Charts(shown, locale, onShow)
                 }
             }
@@ -98,7 +109,13 @@ fun StatisticsScreen(
             if (shown.finished.isNotEmpty()) {
                 item(key = "finished") {
                     Heading(stringResource(R.string.finished_books), shown.finished.size.toString())
-                    for (finish in shown.finished) FinishLine(finish, locale) { onShow(Span.DAY, finish.date) }
+                    for (finish in shown.finished) FinishLine(finish, locale, if (finish.yearOnly) null else ({ onShow(Span.DAY, finish.date) }))
+                }
+            }
+            if (isYear && state.undated > 0) {
+                item(key = "undated") {
+                    Text(pluralStringResource(R.plurals.undated_found, state.undated, state.undated), Modifier.padding(top = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onUndated, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.undated_add)) }
                 }
             }
             if (shown.sessions.isNotEmpty() && !isCalendar) {
@@ -113,7 +130,7 @@ fun StatisticsScreen(
                 item(key = "books") { Heading(stringResource(R.string.time_by_book)) }
                 items(shown.books, key = { it.book.id }) { BookRow(it, coverFile, colors[it.book.id]) }
             }
-            if (shown.period.span == Span.YEAR) {
+            if (isYear) {
                 item(key = "ever") {
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.SpaceBetween) {
@@ -123,6 +140,27 @@ fun StatisticsScreen(
                 }
             }
         }
+    }
+}
+
+private const val SHELF_PREVIEW = 6
+
+/** The way to the page of a year, with the first books of its shelf. */
+@Composable
+private fun YearLine(year: Int, books: List<Color>, onClick: () -> Unit) {
+    Column(Modifier.padding(top = 14.dp)) {
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick, role = Role.Button).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (books.isNotEmpty()) {
+                Row(Modifier.padding(end = 14.dp), Arrangement.spacedBy(2.dp)) { for (book in books) Box(Modifier.size(width = 10.dp, height = 34.dp).background(book)) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.year_title, year.toString()), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.year_about), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(painterResource(R.drawable.ic_later), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        HorizontalDivider()
     }
 }
 
@@ -162,7 +200,7 @@ private fun Totals(shown: PeriodStatistics) {
 }
 
 @Composable
-private fun Total(value: String, label: String, modifier: Modifier) {
+internal fun Total(value: String, label: String, modifier: Modifier) {
     Column(modifier) {
         Text(value, style = MaterialTheme.typography.titleLarge)
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -257,10 +295,11 @@ private fun SessionLine(session: Session, span: Span, locale: Locale, onClick: (
     }
 }
 
+/** Without a day there is nowhere to go, and [onClick] is null. */
 @Composable
-private fun FinishLine(finish: FinishedBook, locale: Locale, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(DateTimeFormatter.ofPattern("d MMM", locale).format(finish.date), Modifier.width(72.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun FinishLine(finish: FinishedBook, locale: Locale, onClick: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = onClick != null) { onClick?.invoke() }.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(DateTimeFormatter.ofPattern(if (finish.yearOnly) "yyyy" else "d MMM", locale).format(finish.date), Modifier.width(72.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(finish.book.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -277,7 +316,7 @@ private fun DeleteDialog(session: Session, onDelete: () -> Unit, onClose: () -> 
 }
 
 @Composable
-private fun Heading(text: String, note: String? = null) {
+internal fun Heading(text: String, note: String? = null) {
     Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(text, Modifier.alignByBaseline().semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         if (note != null) Text(note, Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

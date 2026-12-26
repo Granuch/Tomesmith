@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -16,8 +17,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** [shown] is null when nothing was ever read. */
-class StatisticsState(val span: Span, val shown: PeriodStatistics?, val totalMs: Long, val current: List<CurrentBook>)
+/** [shown] is null when nothing was ever read. [undated] finished books belong to no year yet. */
+class StatisticsState(val span: Span, val shown: PeriodStatistics?, val totalMs: Long, val current: List<CurrentBook>, val undated: Int = 0)
+
+internal fun historyOf(reading: ReadingDao, library: LibraryDao): Flow<History> =
+    combine(reading.readTimes(), library.readBooks(), reading.sessionTimes(), reading.paces(), reading.finishes(), ::History)
 
 class StatisticsViewModel(private val reading: ReadingDao, library: LibraryDao, private val saved: SavedStateHandle) : ViewModel() {
     private val span = saved.getStateFlow(SPAN, Span.WEEK.name)
@@ -25,15 +29,13 @@ class StatisticsViewModel(private val reading: ReadingDao, library: LibraryDao, 
     /** A day in the period that is shown; null follows the calendar, also after midnight. */
     private val day = saved.getStateFlow<Long?>(DAY, null)
 
-    private val history = combine(reading.readTimes(), library.readBooks(), reading.sessionTimes(), reading.paces(), reading.finishes(), ::History)
-
     /** Null until the first data has arrived from the disk. */
-    val state: StateFlow<StatisticsState?> = combine(history, span, day) { history, name, day ->
+    val state: StateFlow<StatisticsState?> = combine(historyOf(reading, library), span, day, library.undatedBooks()) { history, name, day, undated ->
         val span = Span.valueOf(name)
         val today = LocalDate.now()
         val firstDay = WeekFields.of(Locale.getDefault()).firstDayOfWeek
         val period = periodOf(span, day?.let(LocalDate::ofEpochDay) ?: today, firstDay)
-        StatisticsState(span, if (history.totalMs == 0L) null else history.statistics(period, today, firstDay), history.totalMs, history.current(today))
+        StatisticsState(span, if (history.totalMs == 0L) null else history.statistics(period, today, firstDay), history.totalMs, history.current(today), undated.size)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Another length keeps the day: from a week in October to that October. */

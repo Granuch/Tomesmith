@@ -58,9 +58,7 @@ import io.github.granuch.tomesmith.ui.Segments
 import io.github.granuch.tomesmith.ui.dateAndTime
 import io.github.granuch.tomesmith.ui.dateOf
 import java.io.File
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Locale
 
 /** The page about one book. */
@@ -146,7 +144,7 @@ private fun Finishes(finishes: List<BookFinishEntity>, onSave: (BookFinishEntity
     var changing by rememberSaveable { mutableStateOf<Long?>(null) }
     Column(Modifier.padding(top = 6.dp)) {
         for (finish in finishes) {
-            TextButton({ changing = finish.id }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.finish_on, dateOf(finish.day))) }
+            TextButton({ changing = finish.id }, contentPadding = PaddingValues(0.dp)) { Text(if (finish.yearOnly) stringResource(R.string.finish_in, finish.day.year.toString()) else stringResource(R.string.finish_on, dateOf(finish.day))) }
         }
         TextButton({ changing = 0 }, contentPadding = PaddingValues(0.dp)) {
             Text(stringResource(if (finishes.isEmpty()) R.string.finish_add else R.string.finish_another))
@@ -155,14 +153,12 @@ private fun Finishes(finishes: List<BookFinishEntity>, onSave: (BookFinishEntity
     val id = changing ?: return
     val close = { changing = null }
     val old = finishes.find { it.id == id }
-    FinishDialog(old?.day, onSave = { close(); onSave(old, it) }, onRemove = old?.let { { close(); onRemove(it) } }, onClose = close)
+    FinishDialog(old?.takeIf { !it.yearOnly }?.day, onSave = { close(); onSave(old, it) }, onRemove = old?.let { { close(); onRemove(it) } }, onClose = close)
 }
-
-private val BookFinishEntity.day: LocalDate get() = Instant.ofEpochMilli(finishedAt).atZone(ZoneId.of(zone)).toLocalDate()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FinishDialog(day: LocalDate?, onSave: (LocalDate) -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit) {
+internal fun FinishDialog(day: LocalDate?, onSave: (LocalDate) -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit) {
     // The picker counts days in UTC, whatever the zone of the phone is.
     val today = LocalDate.now()
     val past = remember(today) {

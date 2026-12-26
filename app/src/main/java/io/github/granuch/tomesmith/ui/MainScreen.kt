@@ -109,6 +109,10 @@ import io.github.granuch.tomesmith.settings.VersionViewModel
 import io.github.granuch.tomesmith.settings.installedVersion
 import io.github.granuch.tomesmith.stats.StatisticsScreen
 import io.github.granuch.tomesmith.stats.StatisticsViewModel
+import io.github.granuch.tomesmith.stats.UndatedScreen
+import io.github.granuch.tomesmith.stats.UndatedViewModel
+import io.github.granuch.tomesmith.stats.YearScreen
+import io.github.granuch.tomesmith.stats.YearViewModel
 import io.github.granuch.tomesmith.update.GreetingDialog
 import io.github.granuch.tomesmith.update.UpdateDialog
 import io.github.granuch.tomesmith.upload.LOCAL_NETWORK_PERMISSION
@@ -129,6 +133,14 @@ private data object VersionsRoute : NavKey
 
 @Serializable
 private data object StatisticsRoute : NavKey
+
+/** What was read in one year. */
+@Serializable
+private data class YearRoute(val year: Int) : NavKey
+
+/** Finished books that belong to no year yet. */
+@Serializable
+private data object UndatedRoute : NavKey
 
 @Serializable
 private data object SettingsRoute : NavKey
@@ -428,7 +440,17 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                 entry<StatisticsRoute> {
                     val model = viewModel { StatisticsViewModel(container.reading, container.library, createSavedStateHandle()) }
                     val state by model.state.collectAsStateWithLifecycle()
-                    state?.let { StatisticsScreen(it, container.covers::file, model::choose, model::move, model::show, model::delete, padding) }
+                    state?.let { StatisticsScreen(it, container.covers::file, model::choose, model::move, model::show, model::delete, onYear = { year -> backStack.add(YearRoute(year)) }, onUndated = { backStack.add(UndatedRoute) }, padding) }
+                }
+                entry<YearRoute> { route ->
+                    val model = viewModel { YearViewModel(route.year, container.reading, container.library, container.notes) }
+                    val year by model.state.collectAsStateWithLifecycle()
+                    year?.let { YearScreen(it, container.covers::file, onBook = { id -> backStack.add(BookRoute(id)) }, onBack = { backStack.remove(route) }, padding) }
+                }
+                entry<UndatedRoute> { route ->
+                    val model = viewModel { UndatedViewModel(container.reading, container.library, createSavedStateHandle()) }
+                    val books by model.state.collectAsStateWithLifecycle()
+                    books?.let { UndatedScreen(it, container.covers::file, model::setYear, model::setDay, model::leaveOut, onBack = { backStack.remove(route) }, padding) }
                 }
                 entry<UploadRoute> {
                     val context = LocalContext.current
