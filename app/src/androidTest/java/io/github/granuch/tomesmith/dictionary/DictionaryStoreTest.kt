@@ -1,0 +1,170 @@
+package io.github.granuch.tomesmith.dictionary
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.granuch.tomesmith.settings.SettingsStore
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.util.zip.GZIPOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** With the real database and small dictionaries that are made here. */
+@RunWith(AndroidJUnit4::class)
+class DictionaryStoreTest {
+    private val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "dictionaries-${System.nanoTime()}")
+    private val scope = CoroutineScope(Dispatchers.Default + Job())
+    private val settings = SettingsStore.open(File(folder, "test.preferences_pb"))
+    private fun open(limit: Long = 10_000_000) = DictionaryStore(scope, File(folder, "all"), settings, limit)
+    private val store = open()
+
+    @After
+    fun clean() {
+        scope.cancel()
+        folder.deleteRecursively()
+    }
+
+    /** The files of a dictionary. [forms] lead to the number of a word. */
+    private fun files(name: String, words: List<Pair<String, String>>, forms: List<Pair<String, Int>> = emptyList(), long: Boolean = false): Map<String, ByteArray> {
+        val index = ByteArrayOutputStream()
+        val texts = ByteArrayOutputStream()
+        for ((word, meaning) in words) {
+            val data = meaning.toByteArray()
+            index.write(word.toByteArray() + 0)
+            index.write(if (long) ByteBuffer.allocate(8).putLong(texts.size().toLong()).array() else ByteBuffer.allocate(4).putInt(texts.size()).array())
+            index.write(ByteBuffer.allocate(4).putInt(data.size).array())
+            texts.write(data)
+        }
+        val synonyms = ByteArrayOutputStream()
+        for ((form, word) in forms) synonyms.write(form.toByteArray() + 0 + ByteBuffer.allocate(4).putInt(word).array())
+        val info = "StarDict's dict ifo file\nversion=${if (long) "3.0.0\nidxoffsetbits=64" else "2.4.2"}\nbookname=$name\nwordcount=${words.size}\nsametypesequence=h\ndescription=By <b>nobody</b><br>Free\n"
+        return buildMap {
+            put("dic/$name.ifo", info.toByteArray())
+            put("dic/$name.idx", index.toByteArray())
+            put("dic/$name.dict.dz", ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(texts.toByteArray()) } }.toByteArray())
+            if (forms.isNotEmpty()) put("dic/$name.syn", synonyms.toByteArray())
+        }
+    }
+
+    private fun zip(files: Map<String, ByteArray>) = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { zip -> files.forEach { (name, data) -> zip.putNextEntry(ZipEntry(name)); zip.write(data); zip.closeEntry() } }
+    }.toByteArray()
+
+    private fun chosen(data: ByteArray, name: String = "download") = ChosenFile(name) { ByteArrayInputStream(data) }
+
+    /** Adds the files and returns what went wrong, or null. */
+    private fun add(vararg files: ChosenFile, to: DictionaryStore = store): DictionaryProblem? = runBlocking {
+        to.add(files.toList())
+        (withTimeout(20_000) { to.adding.first { it !is Adding.Working } } as? Adding.Failed)?.problem.also { to.close() }
+    }
+
+    private fun look(words: String, language: String? = null, store: DictionaryStore = this.store) = runBlocking { store.look(words, language) }
+
+    private fun found(words: String, language: String? = null) = look(words, language)!!.found.map { entry -> entry.word to entry.entries.map { "${it.first}: ${it.second.text}" } }
+
+    private val russian = files(
+        "Russian", listOf("бричка" to "carriage", "дом" to "house", "дома" to "at home", "заплакать" to "<i>verb</i><br>to begin to cry"),
+        forms = listOf("бричку" to 0, "дома" to 1, "заплакал" to 3, "ребёнка" to 2),
+    )
+    private val english = files("English", listOf("evening" to "вечер", "even" to "даже", "house" to "дом", "run" to "бег", "run" to "бежать", "saw" to "пила", "see" to "видеть"), long = true)
+
+    @Test
+    fun aWordAndItsFormsAreFound() {
+        assertNull("Nothing to look into", look("дом"))
+        assertNull(add(chosen(zip(russian))))
+        assertEquals(listOf("бричка" to listOf("Russian: carriage")), found("«Бричку»,"))
+        assertEquals("The word itself comes before the word that it is a form of", listOf("дома" to listOf("Russian: at home"), "дом" to listOf("Russian: house")), found("дома"))
+        assertEquals("verb\nto begin to cry", look("заплакал")!!.found.single().entries.single().second.text)
+        assertEquals("to begin to cry", look("заплакал")!!.found.single().short)
+        val none = look("бричечка")!!
+        assertEquals(emptyList<FoundEntry>(), none.found)
+        assertEquals("бричка", none.similar.first())
+        assertNull("A sentence is nothing for a dictionary", look("он видел дом и бричку там"))
+        assertNull(look("..."))
+    }
+
+    @Test
+    fun englishFormsAreGuessed() {
+        assertNull(add(chosen(zip(english))))
+        assertEquals(listOf("house" to listOf("English: дом")), found("houses", "en"))
+        assertEquals("Both entries of one word", listOf("run" to listOf("English: бег", "English: бежать")), found("ran"))
+        assertEquals("An irregular form may be another word as well", listOf("saw", "see"), found("saw").map { it.first })
+        assertEquals("A guess does not disturb a word that is known", listOf("evening"), found("evening").map { it.first })
+        assertEquals("The book is French", emptyList<Any>(), found("houses", "fr"))
+    }
+
+    @Test
+    fun theFormsOfOneDictionaryHelpTheOthers() {
+        assertNull(add(chosen(zip(russian))))
+        assertNull(add(chosen(zip(files("Explanatory", listOf("бричка" to "лёгкая повозка"))))))
+        assertEquals(listOf("бричка" to listOf("Russian: carriage", "Explanatory: лёгкая повозка")), found("бричку"))
+        val (first, second) = runBlocking { store.all.first() }
+        runBlocking { store.putFirst(second.id) }
+        assertEquals(listOf("бричка" to listOf("Explanatory: лёгкая повозка", "Russian: carriage")), found("бричка"))
+        runBlocking { store.setOn(first.id, false) }
+        assertEquals("Switched off", listOf("бричка" to listOf("Explanatory: лёгкая повозка")), found("бричка"))
+        assertEquals("Its forms too", emptyList<Any>(), found("бричку"))
+        val again = open()
+        assertEquals("After a new start", listOf("Explanatory" to true, "Russian" to false), runBlocking { again.all.first() }.map { it.name to it.on })
+        runBlocking { store.remove(second.id) }
+        assertEquals(listOf("Russian"), runBlocking { store.all.first() }.map { it.name })
+        assertNull("Only one is left, and it is off", look("бричка"))
+    }
+
+    @Test
+    fun singleFilesAndANewerVersionAreTaken() {
+        assertNull(add(*english.map { (name, data) -> chosen(data, name.substringAfter('/')) }.toTypedArray()))
+        val about = runBlocking { store.all.first() }.single()
+        assertEquals(listOf<Any>("English", 7, 0, "By nobody\nFree"), listOf(about.name, about.words, about.forms, about.description))
+        assertNull(add(chosen(zip(files("English", listOf("house" to "здание"))))))
+        assertEquals(about.id, runBlocking { store.all.first() }.single().id)
+        assertEquals(listOf("house" to listOf("English: здание")), found("house"))
+    }
+
+    @Test
+    fun whatIsNoDictionaryLeavesNothingBehind() {
+        assertNull(add(chosen(zip(russian))))
+        val before = File(folder, "all").walk().count()
+        assertEquals(DictionaryProblem.UNKNOWN, add(chosen("Rar!....".toByteArray())))
+        assertEquals(DictionaryProblem.UNKNOWN, add(chosen(zip(mapOf("a.txt" to ByteArray(9))))))
+        assertEquals(DictionaryProblem.INCOMPLETE, add(chosen(zip(english - "dic/English.idx"))))
+        assertEquals(DictionaryProblem.INCOMPLETE, add(chosen(english.getValue("dic/English.idx"), "English.idx")))
+        val whole = zip(english)
+        // Cut between two files a ZIP looks whole, only that something is missing.
+        for (size in listOf(whole.size / 4, whole.size / 2)) assertTrue(add(chosen(whole.copyOf(size))) in listOf(DictionaryProblem.DAMAGED, DictionaryProblem.INCOMPLETE))
+        assertEquals("The meanings lie outside of the file", DictionaryProblem.DAMAGED, add(chosen(zip(english + ("dic/English.dict.dz" to ByteArrayOutputStream().also { GZIPOutputStream(it).close() }.toByteArray())))))
+        assertEquals(DictionaryProblem.UNREADABLE, add(ChosenFile("gone") { throw IOException("gone") }))
+        assertEquals(DictionaryProblem.TOO_BIG, add(chosen(whole), to = open(limit = 50)))
+        assertEquals("Nothing is left behind", before, File(folder, "all").walk().count())
+        assertEquals("The old one still answers", 1, found("бричка").size)
+    }
+
+    @Test
+    fun namesInAnArchiveLeadNowhere() {
+        val evil = files("Evil", listOf("house" to "дом")).mapKeys { it.key.replace("dic/", "../../../../evil/") }
+        // Since version 14 Android itself refuses such names. Before that the dictionary is taken, under a name of our own.
+        assertTrue(add(chosen(zip(evil))) in listOf(null, DictionaryProblem.DAMAGED))
+        assertTrue(folder.parentFile!!.walk().none { it.path.contains("evil", ignoreCase = true) })
+        assertNull(add(*evil.map { (name, data) -> chosen(data, name) }.toTypedArray()))
+        assertEquals(1, found("house").size)
+        assertTrue(folder.parentFile!!.walk().none { it.path.contains("evil", ignoreCase = true) })
+        assertNotEquals("Evil", runBlocking { store.all.first() }.single().id)
+    }
+}

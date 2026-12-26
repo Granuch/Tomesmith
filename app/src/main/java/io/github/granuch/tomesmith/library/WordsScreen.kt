@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.WordEntity
+import io.github.granuch.tomesmith.dictionary.DictionaryAnswer
 import io.github.granuch.tomesmith.reader.LookUpPanel
 import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.ScreenHeader
@@ -105,7 +107,16 @@ private fun marked(word: WordEntity): AnnotatedString {
 
 /** A word can be changed to the form of a dictionary, and it can get a meaning. [onOpen] is null when its book is gone. */
 @Composable
-fun WordScreen(item: BookWord, lookUpApp: String?, onLookedUp: (String) -> Unit, onSave: (word: String, meaning: String) -> Unit, onOpen: (() -> Unit)?, onRemove: () -> Unit, onBack: () -> Unit) {
+fun WordScreen(
+    item: BookWord,
+    lookUpApp: String?,
+    look: suspend (String) -> DictionaryAnswer?,
+    onLookedUp: (String) -> Unit,
+    onSave: (word: String, meaning: String) -> Unit,
+    onOpen: (() -> Unit)?,
+    onRemove: () -> Unit,
+    onBack: () -> Unit,
+) {
     val word = rememberTextFieldState(item.word.word)
     val meaning = rememberTextFieldState(item.word.meaning.orEmpty())
     var lookingUp by rememberSaveable { mutableStateOf(false) }
@@ -140,7 +151,14 @@ fun WordScreen(item: BookWord, lookUpApp: String?, onLookedUp: (String) -> Unit,
         }
         if (lookingUp) {
             BackHandler { lookingUp = false }
-            LookUpPanel(word.text.toString(), lookUpApp, onLookedUp, onClose = { lookingUp = false })
+            LookUpPanel(word.text.toString(), lookUpApp, look, onLookedUp, onClose = { lookingUp = false }) { entry ->
+                // What the user has written is never replaced.
+                val short = entry?.short
+                if (short != null && meaning.text.isBlank()) {
+                    HorizontalDivider()
+                    TextButton({ meaning.setTextAndPlaceCursorAtEnd(short); lookingUp = false }, Modifier.padding(horizontal = 12.dp)) { Text(stringResource(R.string.word_use_meaning)) }
+                }
+            }
         }
     }
     if (!asking) return

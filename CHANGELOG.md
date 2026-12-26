@@ -2,6 +2,23 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.1] - 2026-12-27
+
+Dictionaries of your own: hold a finger on a word, and its meaning is there, without internet and without another app.
+
+### Dictionaries
+- Add dictionaries for StarDict in the settings, under “Dictionaries”: the archive as you have downloaded it, or the single files. A page on GitHub says where to find free ones. None is built in.
+- “Look up” shows what all your dictionaries say. Other apps are still there, one tap further. Without a dictionary everything is as before.
+- The form in the book does not have to be the one in the dictionary: “children” leads to “child” and “ran” to “run”. Dictionaries that know the forms of their words help all the others, so “шёл” leads to “идти”.
+- When a word is not there, similar ones are offered, and they are called similar.
+- Choose which dictionary answers first, switch one off, or delete it.
+
+### Words
+- A word from your own dictionary is kept in its basic form and with the beginning of its meaning. A meaning that you have written yourself is never replaced.
+
+### Good to know
+- Dictionaries are not a part of a backup. Keep the files that you have downloaded.
+
 ## [0.11.0] - 2026-12-26
 
 What you have read stays with you: a rating and a review for every book, a shelf for every year, and the words that you looked up. Tomesmith also tells you by itself when there is a new version.

@@ -119,6 +119,16 @@ class NotesDaoTest {
         assertEquals("After it was deleted it can come again", 1, notes.wordsOf(7).size)
     }
 
+    @Test fun aMissingMeaningIsFilledInAndAWrittenOneStays() = runBlocking {
+        val id = notes.keep(word("бричку", "Он видел бричку."))
+        assertEquals("A new word has a number", notes.wordsOf(7).single().id, id)
+        assertEquals("An old one has none", null, notes.keep(word("бричка", "Снова бричку.").copy(foundAt = 6, foundLength = 6, meaning = "carriage")))
+        assertEquals("carriage", notes.wordsOf(7).single().meaning)
+        notes.correctWord(id!!, "бричка", "моё значение")
+        notes.keep(word("бричку", "Снова бричку.").copy(meaning = "carriage"))
+        assertEquals("моё значение", notes.wordsOf(7).single().meaning)
+    }
+
     @Test fun onlyRatingsThatExistAreSaved() = runBlocking {
         notes.rate(7, 5, 1)
         for (wrong in listOf(0, 11, -1)) assertThrows(IllegalArgumentException::class.java) { runBlocking { notes.rate(7, wrong, 2) } }

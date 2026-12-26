@@ -20,6 +20,7 @@ import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.OwnCovers
 import io.github.granuch.tomesmith.data.SafFolderAccess
+import io.github.granuch.tomesmith.dictionary.DictionaryStore
 import io.github.granuch.tomesmith.library.BookSearch
 import io.github.granuch.tomesmith.library.LibraryUpdater
 import io.github.granuch.tomesmith.library.ProgressTransfer
@@ -85,6 +86,7 @@ class AppContainer(private val context: Context) {
     val remover = BookRemover(library, settings, access, ownBooks)
     val updater = LibraryUpdater(scope, settings, LibraryScanner(library, indexer, File(context.cacheDir, "scan")), ownBooks, access, ownCovers)
     val opener = BookOpener(library, settings, access, ownBooks, fb2, epub, File(context.cacheDir, "reader"))
+    val dictionaries = DictionaryStore(scope, File(context.filesDir, "dictionaries"), settings)
     val fonts = FontStore(context.assets, context.contentResolver, File(context.filesDir, "fonts"))
     val transfer = ProgressTransfer(library, reading, opener)
     val series = SeriesFinder(library, opener)

@@ -117,15 +117,23 @@ interface NotesDao {
     @Query("SELECT * FROM word WHERE bookId = :bookId ORDER BY id")
     suspend fun wordsOf(bookId: Long): List<WordEntity>
 
-    /** A word that is looked up once more in the same book stays as it is, with its first sentence and its meaning. */
+    /**
+     * A word that is looked up once more in the same book stays as it is, with its first sentence. Only a meaning that
+     * is missing is filled in. Returns the number of the word when it is new, and null otherwise.
+     */
     @Transaction
-    suspend fun keep(word: WordEntity) {
+    suspend fun keep(word: WordEntity): Long? {
         val same = setOf(folded(word.word), folded(word.found))
-        if (wordsOf(word.bookId).none { folded(it.word) in same || folded(it.found) in same }) add(word)
+        val old = wordsOf(word.bookId).find { folded(it.word) in same || folded(it.found) in same } ?: return add(word)
+        if (old.meaning == null && word.meaning != null) fillMeaning(old.id, word.meaning)
+        return null
     }
 
     @Insert
-    suspend fun add(word: WordEntity)
+    suspend fun add(word: WordEntity): Long
+
+    @Query("UPDATE word SET meaning = :meaning WHERE id = :id AND meaning IS NULL")
+    suspend fun fillMeaning(id: Long, meaning: String)
 
     @Query("UPDATE word SET word = :word, meaning = :meaning WHERE id = :id")
     suspend fun correctWord(id: Long, word: String, meaning: String?)

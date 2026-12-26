@@ -246,6 +246,7 @@
     <string name="look_up_in">Look up in</string>
     <string name="words_keep">Keep looked up words</string>
     <string name="words_keep_on">“%1$s” goes to your words, with its sentence</string>
+    <string name="words_keep_meaning">“%1$s” is kept with its sentence and this meaning</string>
     <string name="words_keep_off">Nothing is kept</string>
     <string name="words">Words</string>
     <string name="words_search">Search in your words</string>
@@ -254,8 +255,14 @@
     <string name="word_meaning">Meaning, in your own words</string>
     <string name="word_open">Open in the book</string>
     <string name="word_look_up">Look up again</string>
+    <string name="word_use_meaning">Use this meaning</string>
     <string name="word_delete">Delete the word</string>
     <string name="word_delete_text">Delete the word? Your meaning is deleted with it.</string>
+    <!-- %1$s is the form of the word that stands in the book. -->
+    <string name="look_up_form">in the text: %1$s</string>
+    <string name="look_up_similar">Not in your dictionaries. Similar words:</string>
+    <string name="look_up_unknown">Not in your dictionaries.</string>
+    <string name="look_up_other">Look up in another app</string>
     <string name="look_up_nothing">There is no dictionary or translator on this phone that takes words from other apps.</string>
     <string name="app_did_not_open">This app did not open. Try another one.</string>
     <string name="no_contents">This book has no table of contents.</string>
@@ -653,4 +660,22 @@
     <string name="settings_license">Free software under the GNU General Public License, version 3. News and source code:</string>
     <string name="project_page" translatable="false">github.com/Granuch/Tomesmith</string>
     <string name="settings_no_folder">Not chosen</string>
+    <string name="dictionaries">Dictionaries</string>
+    <string name="dictionaries_settings">Meanings of words while you read, without internet and without another app.</string>
+    <string name="dictionaries_open">Your dictionaries</string>
+    <string name="dictionaries_about">Hold a finger on a word in a book and choose “Look up”. The first dictionary answers first.</string>
+    <string name="dictionary_size">%1$,d words, %2$d MB</string>
+    <string name="dictionary_size_forms">%1$,d words and their forms, %2$d MB</string>
+    <string name="dictionary_add">Add a dictionary</string>
+    <string name="dictionary_adding">Adding… %1$,d words and forms</string>
+    <string name="dictionary_files">Dictionaries for StarDict: the archive as you have downloaded it (ZIP, TAR.GZ, TAR.XZ or TAR.BZ2), or all files of one dictionary together. They are not a part of a backup.</string>
+    <string name="dictionary_where">Where to find free ones</string>
+    <string name="dictionary_first">Put first</string>
+    <string name="dictionary_not_added">Not added</string>
+    <string name="dictionary_unknown">This is not a dictionary for StarDict. Tomesmith reads them from ZIP, TAR.GZ, TAR.XZ and TAR.BZ2, but not from RAR or 7Z.</string>
+    <string name="dictionary_incomplete">A part of the dictionary is missing. Choose the whole archive, or the files that end with .ifo, .idx, .dict and .syn all together.</string>
+    <string name="dictionary_damaged">The file is damaged. Download it once more.</string>
+    <string name="dictionary_too_big">This is too much for one dictionary.</string>
+    <string name="dictionary_no_space">There is not enough space on the phone.</string>
+    <string name="dictionary_unreadable">The file cannot be opened. Copy it to the phone and choose it there.</string>
 </resources>

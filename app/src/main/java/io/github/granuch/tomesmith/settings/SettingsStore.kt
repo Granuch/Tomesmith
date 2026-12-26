@@ -118,6 +118,15 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         store.edit { it[KEEP_WORDS] = on }
     }
 
+    /** The dictionaries in the order of the user, and whether each of them is used. Their files belong to this phone, so this is not in a backup. */
+    val dictionaries: Flow<Map<String, Boolean>> = store.data.map { settings ->
+        settings[DICTIONARIES].orEmpty().lines().filter { it.isNotEmpty() }.associate { it.drop(1) to it.startsWith("+") }
+    }.distinctUntilChanged()
+
+    suspend fun setDictionaries(order: Map<String, Boolean>) {
+        store.edit { it[DICTIONARIES] = order.entries.joinToString("\n") { (id, on) -> (if (on) "+" else "-") + id } }
+    }
+
     suspend fun setQuoteColor(color: QuoteColor) {
         store.edit { it[QUOTE_COLOR] = color.name }
     }
@@ -303,6 +312,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val LOOK_UP_APP = stringPreferencesKey("lookUpApp")
         private val QUOTE_COLOR = stringPreferencesKey("quoteColor")
         private val KEEP_WORDS = booleanPreferencesKey("keepWords")
+        private val DICTIONARIES = stringPreferencesKey("dictionaries")
         private val SEEN_VERSION = stringPreferencesKey("seenVersion")
         private val CHECK_UPDATES = booleanPreferencesKey("checkUpdates")
         private val NEWEST_VERSION = stringPreferencesKey("newestVersion")

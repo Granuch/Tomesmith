@@ -70,6 +70,8 @@ import io.github.granuch.tomesmith.catalog.CatalogViewModel
 import io.github.granuch.tomesmith.data.FbReader
 import io.github.granuch.tomesmith.data.folderName
 import io.github.granuch.tomesmith.data.folderStart
+import io.github.granuch.tomesmith.dictionary.DictionariesScreen
+import io.github.granuch.tomesmith.dictionary.chosenFile
 import io.github.granuch.tomesmith.library.BookScreen
 import io.github.granuch.tomesmith.library.BookSearchScreen
 import io.github.granuch.tomesmith.library.BookSearchViewModel
@@ -151,6 +153,9 @@ private data object SettingsRoute : NavKey
 
 @Serializable
 private data object UploadRoute : NavKey
+
+@Serializable
+private data object DictionariesRoute : NavKey
 
 @Serializable
 private data class ReaderRoute(val bookId: Long, val visited: Int? = null, val query: String? = null, val nth: Int = 0) : NavKey
@@ -383,7 +388,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file: Uri? ->
                         if (file != null) lookModel.addFont(file)
                     }
-                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes, container.library, container.settings, container.covers::file) }
+                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes, container.library, container.settings, container.dictionaries, container.covers::file) }
                     val notes by notesModel.state.collectAsStateWithLifecycle()
                     look?.let {
                         ReaderScreen(
@@ -467,6 +472,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                         WordScreen(
                             item = item,
                             lookUpApp = lookUpApp,
+                            look = { container.dictionaries.look(it, language = null) },
                             onLookedUp = { app -> container.scope.launch { container.settings.setLookUpApp(app) } },
                             onSave = { text, meaning -> model.save(text, meaning, close) },
                             onOpen = if (item.here) ({ backStack.add(ReaderRoute(item.book.id, item.word.startOffset)) }) else null,
@@ -508,6 +514,26 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val events by model.events.collectAsStateWithLifecycle()
                     UploadScreen(state, events, allowed, { permission.launch(LOCAL_NETWORK_PERMISSION) }, model::again, { backStack.remove(UploadRoute) }, padding)
                 }
+                entry<DictionariesRoute> { route ->
+                    val dictionaries by container.dictionaries.all.collectAsStateWithLifecycle(null)
+                    val adding by container.dictionaries.adding.collectAsStateWithLifecycle()
+                    val resolver = LocalContext.current.contentResolver
+                    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen: List<Uri> -> container.dictionaries.add(chosen.map { chosenFile(resolver, it) }) }
+                    dictionaries?.let {
+                        DictionariesScreen(
+                            dictionaries = it,
+                            adding = adding,
+                            // Android has no type for a dictionary, so every file is offered.
+                            onAdd = { files.launch(arrayOf("*/*")) },
+                            onOn = { id, on -> container.scope.launch { container.dictionaries.setOn(id, on) } },
+                            onFirst = { id -> container.scope.launch { container.dictionaries.putFirst(id) } },
+                            onRemove = { id -> container.scope.launch { container.dictionaries.remove(id) } },
+                            onCloseProblem = container.dictionaries::close,
+                            onBack = { backStack.remove(route) },
+                            contentPadding = padding,
+                        )
+                    }
+                }
                 entry<SettingsRoute> {
                     val bare by remember { combine(container.library.books(), container.library.leftAsIs(), ::withoutData) }.collectAsStateWithLifecycle(emptyList())
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)
@@ -547,6 +573,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                                 )
                             },
                             catalog = { CatalogSection(googleKey != null, bare.size, { backStack.add(ReviewRoute) }) { key -> container.scope.launch { container.settings.setGoogleKey(key) } } },
+                            onDictionaries = { backStack.add(DictionariesRoute) },
                             transfer = if (hasFbReader) ({ TransferSection(transfer::search) }) else null,
                         )
                         TransferDialog(transferState, transfer::confirm, transfer::close)

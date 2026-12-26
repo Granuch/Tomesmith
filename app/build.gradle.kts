@@ -129,6 +129,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.jsoup)
+    implementation(libs.xz)
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)
