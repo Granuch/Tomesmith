@@ -18,6 +18,7 @@ import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.OldDatabase
 import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.PageVisitEntity
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.ReadingSessionEntity
 import io.github.granuch.tomesmith.settings.AppTheme
@@ -194,21 +195,41 @@ class BackupManagerTest {
         val id = database.library().bookByHash("a")!!.id
         database.library().saveCorrection(BookCorrectionEntity(id, title = "Исправлено"))
         val shelf = database.library().saveShelf(null, "Дача", listOf(id), setOf(id))
+        database.notes().rate(id, 9, 1)
+        database.notes().review(id, "Перечитать летом", 2)
         work { chooseFolder("folder") }
         database.library().removeCorrection(id)
         database.library().removeShelf(shelf)
+        database.notes().rate(id, 2, 3)
+        database.notes().review(id, "", 4)
         manager.restore(prepareNewest())
         val restored = AppDatabase.open(context, pending.path)
         assertEquals("Исправлено", restored.library().title(id))
         assertEquals(true, restored.library().shownBook(id).first()?.isOn(shelf))
         assertEquals("Дача", restored.library().shelves().first().single().name)
+        assertEquals(9 to "Перечитать летом", restored.notes().review(id).first()?.let { it.rating to it.review })
         restored.close()
     }
 
+    /** Versions 0.10.0 to 0.10.2 had the sixteenth version of the database. */
+    @Test fun aBackupFromBeforeTheRatingsKeepsItsQuotes() = runBlocking {
+        restoreOld(16) { restored ->
+            assertEquals(listOf(QuoteColor.GREEN to "Чья она?", QuoteColor.BLUE to null), restored.notes().quotes(7).first().map { it.color to it.note })
+            restored.notes().rate(7, 7, 1)
+            assertEquals(7, restored.notes().review(7).first()?.rating)
+            restored.library().removeCorrection(7)
+            restored.library().removeFavorite(7)
+            restored.library().removeOwnCover(7)
+            OldDatabase.check(restored, shelves = "5")
+        }
+    }
+
     /** Version 0.1.0 had the first version of the database. */
-    @Test fun aBackupOfAnOlderVersionIsBroughtUpToDate() = runBlocking {
+    @Test fun aBackupOfAnOlderVersionIsBroughtUpToDate() = runBlocking { restoreOld(1) { OldDatabase.check(it) } }
+
+    private suspend fun restoreOld(version: Int, check: suspend (AppDatabase) -> Unit) {
         val old = File(directory, "old.db")
-        OldDatabase.create(old, version = 1)
+        OldDatabase.create(old, version)
         work { chooseFolder("folder") }
         val name = folder.files.keys.single()
         folder.files[name] = ByteArrayOutputStream().also { out ->
@@ -223,7 +244,7 @@ class BackupManagerTest {
         assertEquals(OldDatabase.READ_MS, prepared.info.summary.readMs)
         manager.restore(prepared)
         val restored = AppDatabase.open(context, pending.path)
-        OldDatabase.check(restored)
+        check(restored)
         restored.close()
     }
 

@@ -66,6 +66,39 @@ interface NotesDao {
     @Query("SELECT * FROM quote ORDER BY startOffset, startLetter, endOffset, endLetter")
     fun allQuotes(): Flow<List<QuoteEntity>>
 
+    /** Null while the user has said nothing about the book. */
+    @Query("SELECT * FROM book_review WHERE bookId = :bookId")
+    fun review(bookId: Long): Flow<BookReviewEntity?>
+
+    /** Null takes the rating away. The review stays as it is. */
+    @Transaction
+    suspend fun rate(bookId: Long, rating: Int?, time: Long) {
+        require(rating == null || rating in 1..BEST_RATING) { "No rating: $rating" }
+        beginReview(bookId, time)
+        setRating(bookId, rating, time)
+        removeEmptyReview(bookId)
+    }
+
+    /** An empty review is the same as none. The rating stays as it is. */
+    @Transaction
+    suspend fun review(bookId: Long, words: String, time: Long) {
+        beginReview(bookId, time)
+        setReview(bookId, words.trim().ifEmpty { null }, time)
+        removeEmptyReview(bookId)
+    }
+
+    @Query("INSERT OR IGNORE INTO book_review (bookId, rating, review, changedAt) VALUES (:bookId, NULL, NULL, :time)")
+    suspend fun beginReview(bookId: Long, time: Long)
+
+    @Query("UPDATE book_review SET rating = :rating, changedAt = :time WHERE bookId = :bookId")
+    suspend fun setRating(bookId: Long, rating: Int?, time: Long)
+
+    @Query("UPDATE book_review SET review = :review, changedAt = :time WHERE bookId = :bookId")
+    suspend fun setReview(bookId: Long, review: String?, time: Long)
+
+    @Query("DELETE FROM book_review WHERE bookId = :bookId AND rating IS NULL AND review IS NULL")
+    suspend fun removeEmptyReview(bookId: Long)
+
     /** What another version of the book takes over, already with its new places. */
     @Transaction
     suspend fun move(to: Long, bookmarks: List<BookmarkEntity>, quotes: List<QuoteEntity>) {

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.data.BookReviewEntity
 import io.github.granuch.tomesmith.library.Authors
 import io.github.granuch.tomesmith.library.Cover
 import io.github.granuch.tomesmith.library.EndOfBook
@@ -34,6 +35,7 @@ import io.github.granuch.tomesmith.library.ScanState
 import io.github.granuch.tomesmith.library.seriesLine
 import io.github.granuch.tomesmith.library.skippedVolumes
 import io.github.granuch.tomesmith.ui.ActionButton
+import io.github.granuch.tomesmith.ui.RatingRow
 import java.io.File
 import kotlinx.coroutines.flow.StateFlow
 
@@ -48,7 +50,7 @@ class EndActions(
 
 /** Shown when somebody wants to turn the last page. */
 @Composable
-internal fun EndPanel(actions: EndActions, onClose: () -> Unit) {
+internal fun EndPanel(actions: EndActions, review: BookReviewEntity?, onRate: (Int?) -> Unit, onReview: () -> Unit, onClose: () -> Unit) {
     // Asked only here: during the reading this would be a question to the database for every page.
     val end by actions.state.collectAsStateWithLifecycle()
     val shown = end ?: return
@@ -56,6 +58,9 @@ internal fun EndPanel(actions: EndActions, onClose: () -> Unit) {
     BottomPanel(title, onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 8.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.rating), Modifier.padding(top = 14.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RatingRow(review?.rating, onRate)
+            Line(R.drawable.ic_note, if (review?.review == null) R.string.review_write else R.string.review_edit, onReview)
             val next = shown.next
             if (next != null) {
                 Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {

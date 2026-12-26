@@ -269,6 +269,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onStatus = model::setStatus,
                             onFinish = model::setFinish,
                             onRemoveFinish = model::removeFinish,
+                            onRate = model::rate,
+                            onReview = model::review,
                             onShelf = model::setShelf,
                             onFavorite = model::setFavorite,
                             onEncoding = model::setEncoding,

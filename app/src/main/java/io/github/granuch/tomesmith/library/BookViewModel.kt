@@ -14,6 +14,7 @@ import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookFinishEntity
 import io.github.granuch.tomesmith.data.BookRemover
+import io.github.granuch.tomesmith.data.BookReviewEntity
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
@@ -40,9 +41,9 @@ import kotlinx.coroutines.withContext
 enum class RemovalProblem { PERMISSION, OTHER_FOLDER, FAILED }
 
 /** Everything the page of one book shows. [stored] is what the file says. */
-data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0, val annotation: String? = null, val finishes: List<BookFinishEntity> = emptyList())
+data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0, val annotation: String? = null, val finishes: List<BookFinishEntity> = emptyList(), val review: BookReviewEntity? = null)
 
-class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val reading: ReadingDao, notes: NotesDao, private val remover: BookRemover) : ViewModel() {
+class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val reading: ReadingDao, private val notes: NotesDao, private val remover: BookRemover) : ViewModel() {
     /** Why the book is still there after the user wanted to delete it. */
     private val _problem = MutableStateFlow<RemovalProblem?>(null)
     val problem: StateFlow<RemovalProblem?> = _problem.asStateFlow()
@@ -54,7 +55,8 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, p
         if (book == null || stored == null) null else BookDetails(book, stored, files, shelves.sortedBy { folded(it.name) }, encoding)
     }.combine(notes.quotes(bookId)) { details, quotes -> details?.copy(quotes = quotes.size) }
         .combine(library.annotationChanges(bookId)) { details, annotation -> details?.copy(annotation = annotation) }
-        .combine(reading.finishesOf(bookId)) { details, finishes -> details?.copy(finishes = finishes) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .combine(reading.finishesOf(bookId)) { details, finishes -> details?.copy(finishes = finishes) }
+        .combine(notes.review(bookId)) { details, review -> details?.copy(review = review) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setStatus(status: BookStatus) {
         viewModelScope.launch { library.setStatus(bookId, status) }
@@ -69,6 +71,14 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, p
 
     fun removeFinish(finish: BookFinishEntity) {
         viewModelScope.launch { reading.removeFinish(finish.id) }
+    }
+
+    fun rate(rating: Int?) {
+        viewModelScope.launch { notes.rate(bookId, rating, System.currentTimeMillis()) }
+    }
+
+    fun review(words: String) {
+        viewModelScope.launch { notes.review(bookId, words, System.currentTimeMillis()) }
     }
 
     fun setFavorite(on: Boolean) {
