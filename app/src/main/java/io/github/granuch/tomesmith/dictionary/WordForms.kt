@@ -52,11 +52,20 @@ internal fun englishBases(key: String): List<String> {
 /** Whether [form] is made from [base] in a way that no rule explains. */
 internal fun isIrregular(form: String, base: String): Boolean = base in IRREGULAR[form].orEmpty()
 
+/** Which part of speech [base] is when it stands as the English [form] in a book: "ran" is a verb, although "run" may be a noun as well. Null when both are possible. */
+internal fun partOfSpeech(form: String, base: String): String? = when {
+    isIrregular(form, base) -> IRREGULAR_PARTS[form to base]
+    form.endsWith("ves") && (base.endsWith("f") || base.endsWith("fe")) -> "noun"
+    listOf("ed", "ing", "in'").any(form::endsWith) -> "verb"
+    listOf("er", "est", "ly").any(form::endsWith) -> "adjective"
+    else -> null
+}
+
 private val ES = listOf("ses", "xes", "zes", "ches", "shes", "oes")
 
-/** Forms that follow no rule. The basic word comes first. */
-private val IRREGULAR: Map<String, List<String>> = HashMap<String, List<String>>().apply {
-    val lines = """
+/** Forms that follow no rule, by their part of speech. The basic word comes first. */
+private val IRREGULAR_FORMS: List<Pair<String?, String>> = listOf(
+    "verb" to """
         be am is are was were been|have has had|do does did done|go goes went gone|say said|make made|know knew known|take took taken|see saw seen|come came|think thought
         get got gotten|give gave given|find found|tell told|become became|leave left|feel felt|put|bring brought|begin began begun|keep kept|hold held|write wrote written
         stand stood|hear heard|let|mean meant|set|meet met|run ran|pay paid|sit sat|speak spoke spoken|lie lay lain|lead led|read|grow grew grown|lose lost|fall fell fallen
@@ -73,17 +82,28 @@ private val IRREGULAR: Map<String, List<String>> = HashMap<String, List<String>>
         smite smote smitten|strew strewn|thrive throve thriven|thrust|befall befell befallen|beget begot begotten|bereave bereft|beseech besought|bespeak bespoke|betake betook
         forsake forsook forsaken|mislead misled|outdo outdid outdone|overhear overheard|oversee oversaw overseen|overtake overtook overtaken|overthrow overthrew overthrown|rebuild rebuilt
         repay repaid|retell retold|rewrite rewrote rewritten|undo undid undone|unwind unwound|uphold upheld|partake partook partaken|abide abode|will would|can could|shall should|may might
+    """,
+    "noun" to """
         man men|woman women|child children|foot feet|tooth teeth|goose geese|mouse mice|louse lice|ox oxen|person people|die dice|penny pence|brother brethren|gentleman gentlemen
-        good better best|well better best|bad worse worst|ill worse worst|little less least|many more most|much more most|far farther farthest further furthest|old elder eldest
         crisis crises|basis bases|analysis analyses|thesis theses|hypothesis hypotheses|oasis oases|axis axes|phenomenon phenomena|criterion criteria|datum data|medium media|stratum strata
         fungus fungi|stimulus stimuli|nucleus nuclei|radius radii|cactus cacti|alumnus alumni|formula formulae|index indices|matrix matrices|appendix appendices|vertex vertices
+    """,
+    "adjective" to "good better best|bad worse worst|ill worse worst|little less least|many more most|much more most|far farther farthest further furthest|old elder eldest",
+    null to """
+        well better best
         i me my mine|he him his|she her hers|we us our ours|they them their theirs|you your yours|who whom whose|it its|this these|that those|not n't
-    """.trimIndent()
-    for (line in lines.replace('\n', '|').split('|')) {
+    """,
+)
+
+/** Every form with the basic words that it may belong to, and their part of speech. */
+private val IRREGULAR_PARTS: Map<Pair<String, String>, String?> = LinkedHashMap<Pair<String, String>, String?>().apply {
+    for ((part, lines) in IRREGULAR_FORMS) for (line in lines.trim().replace('\n', '|').split('|')) {
         val forms = line.trim().split(' ')
-        for (form in forms.drop(1)) this[form] = this[form].orEmpty() + forms.first()
+        for (form in forms.drop(1)) this[form to forms.first()] = part
     }
 }
+
+private val IRREGULAR: Map<String, List<String>> = IRREGULAR_PARTS.keys.groupBy({ it.first }, { it.second })
 
 /** How many letters have to be changed to make one word of the other. Stops at [limit]. */
 internal fun distance(a: String, b: String, limit: Int): Int {

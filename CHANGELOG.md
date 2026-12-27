@@ -2,6 +2,18 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.4] - 2026-12-27
+
+Meanings are easier to read, above all when the phone is held sideways.
+
+### Dictionaries
+- Sideways the meaning of a word has the whole panel. “Keep looked up words” and “Look up in another app” come after it.
+- The senses of a word are no longer mixed up with what stands inside of them: only the senses have numbers.
+- The form in the book decides what comes first: “ran” shows the verb “run” before the noun.
+
+### Lines on the page
+- Sideways the list of things to choose from has two columns, so that more of it is seen at once.
+
 ## [0.11.3] - 2026-12-27
 
 You decide what a tap on every part of the page does.

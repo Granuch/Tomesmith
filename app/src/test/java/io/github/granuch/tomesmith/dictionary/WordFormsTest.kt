@@ -27,6 +27,15 @@ class WordFormsTest {
     }
 
     @Test
+    fun aFormTellsWhichPartOfSpeechIsMeant() {
+        val parts = mapOf(
+            ("ran" to "run") to "verb", ("running" to "run") to "verb", ("housed" to "house") to "verb", ("saw" to "see") to "verb", ("mice" to "mouse") to "noun", ("crises" to "crisis") to "noun",
+            ("wolves" to "wolf") to "noun", ("better" to "good") to "adjective", ("better" to "well") to null, ("strangest" to "strange") to "adjective", ("houses" to "house") to null, ("leaves" to "leave") to null,
+        )
+        for ((pair, part) in parts) assertEquals("$pair", part, partOfSpeech(pair.first, pair.second))
+    }
+
+    @Test
     fun shortAndSimpleWordsAreLeftAlone() {
         for (word in listOf("glass", "bus", "this", "red", "king", "house", "thing", "she")) assertEquals(word, emptyList<String>(), englishBases(word).filter { it != "king" })
     }
