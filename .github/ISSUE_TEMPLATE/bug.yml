@@ -1,0 +1,48 @@
+name: Something does not work
+description: A crash, a wrong page, a book that does not open
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling. Questions without a star can stay empty.
+        Is it about security? Then please [report it privately](https://github.com/Granuch/Tomesmith/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: |
+        1. Open a book
+        2. Hold the phone sideways
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version of Tomesmith
+      description: It stands in the settings of the app.
+      placeholder: 0.11.6
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and version of Android
+      placeholder: Pixel 8, Android 15
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format of the book
+      options: [Not about a book, FB2, EPUB, PDF, TXT, CBZ, Several]
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots or anything else
+      description: Please do not attach books that are under copyright. A few lines or a file that you have made yourself are enough. Everything here is public.

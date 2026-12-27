@@ -50,7 +50,8 @@ Later versions come from the app itself: a small sign in the library tells that 
 
 - [What is new](CHANGELOG.md) in every version
 - [Building, tests and releases](docs/DEVELOPMENT.md), and how to check that an APK is genuine
-- Found a mistake or miss something? [Open an issue](https://github.com/Granuch/Tomesmith/issues)
+- Found a mistake or miss something? [Open an issue](https://github.com/Granuch/Tomesmith/issues/new/choose)
+- [Helping with the code](CONTRIBUTING.md), and [reporting a security problem](SECURITY.md) privately
 
 ## License
 
