@@ -9,6 +9,7 @@ import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.BookTextEntity
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.settings.BookText
+import io.github.granuch.tomesmith.settings.PageLines
 import io.github.granuch.tomesmith.settings.SettingsStore
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -25,13 +26,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** [brightness] is null for the brightness of the phone. [own] tells that changes are meant for this book only. */
-data class Look(val text: TextSettings, val brightness: Float?, val own: Boolean)
+data class Look(val text: TextSettings, val brightness: Float?, val own: Boolean, val lines: PageLines = PageLines())
 
 /** The look of the page, changed in the reader. */
 class TextViewModel(private val bookId: Long, private val settings: SettingsStore, private val library: LibraryDao, private val fonts: FontStore) : ViewModel() {
     /** Null until the settings have arrived from the disk. */
-    val look: StateFlow<Look?> = combine(settings.text, settings.brightness, library.bookTextChanges(bookId)) { all, brightness, own ->
-        Look(own?.text?.over(all) ?: all, brightness, own != null)
+    val look: StateFlow<Look?> = combine(settings.text, settings.brightness, library.bookTextChanges(bookId), settings.lines) { all, brightness, own, lines ->
+        Look(own?.text?.over(all) ?: all, brightness, own != null, lines)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _fontError = MutableStateFlow<Int?>(null)
@@ -61,6 +62,10 @@ class TextViewModel(private val bookId: Long, private val settings: SettingsStor
         viewModelScope.launch {
             changes.withLock { if (!own) library.removeBookText(bookId) else if (library.bookText(bookId) == null) library.saveBookText(BookTextEntity(bookId, BookText())) }
         }
+    }
+
+    fun changeLines(change: (PageLines) -> PageLines) {
+        viewModelScope.launch { settings.updateLines(change) }
     }
 
     fun setBrightness(level: Float?) {

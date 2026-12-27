@@ -18,6 +18,8 @@ import io.github.granuch.tomesmith.library.nextVolume
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.stats.speedOf
 import java.io.IOException
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,6 +73,9 @@ class ReaderViewModel(
     val speed: StateFlow<Speed?> = combine(reading.paces(), _state) { paces, state ->
         (state as? ReaderState.Ready)?.let { speedOf(bookId, it.book.format, paces) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The time that was read today, in all books. It grows with every page that is turned. */
+    val readToday: Flow<Long> = reading.readTimes().map { readOn(LocalDate.now(), it) }
 
     /** What is offered after the last page. */
     val end: StateFlow<EndOfBook?> = library.books().map { books -> books.find { it.id == bookId }?.let { EndOfBook(it, nextVolume(it, books)) } }

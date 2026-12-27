@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -79,6 +80,7 @@ fun TextPanel(
     onOwn: (Boolean) -> Unit,
     onChange: ((TextSettings) -> TextSettings) -> Unit,
     onChooseFont: () -> Unit,
+    onLines: () -> Unit,
     brightness: BrightnessControl,
     modifier: Modifier = Modifier,
 ) {
@@ -138,6 +140,7 @@ fun TextPanel(
                 Toggle(if (sideways) R.string.text_hold_sideways else R.string.text_hold_upright, text.rotation != PageRotation.PHONE) { on ->
                     onChange { it.copy(rotation = if (!on) PageRotation.PHONE else if (sideways) PageRotation.SIDEWAYS else PageRotation.UPRIGHT) }
                 }
+                OpenRow(R.string.lines, onLines)
                 Stepper(R.string.text_warmth, text.warmth.toString(), text.warmth, TextSettings.WARMTHS) { step -> onChange { it.copy(warmth = it.warmth + step) } }
                 Toggle(R.string.brightness_phone, brightness.level == null, brightness::followPhone)
                 Text(
@@ -257,6 +260,15 @@ private fun StepButton(@DrawableRes icon: Int, label: String, enabled: Boolean, 
             modifier = Modifier.size(22.dp),
             tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
         )
+    }
+}
+
+/** Leads to more that can be changed. */
+@Composable
+private fun OpenRow(@StringRes label: Int, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), Modifier.weight(1f))
+        Icon(painterResource(R.drawable.ic_later), null, Modifier.size(22.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

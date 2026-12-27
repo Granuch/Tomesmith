@@ -1,38 +1,26 @@
 package io.github.granuch.tomesmith.reader
 
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
-import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,20 +39,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -78,26 +57,30 @@ import io.github.granuch.tomesmith.book.SearchResult
 import io.github.granuch.tomesmith.book.foundWord
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.library.ReviewEditor
+import io.github.granuch.tomesmith.settings.LineItem
+import io.github.granuch.tomesmith.settings.PageLines
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.PageColors
 import io.github.granuch.tomesmith.ui.browse
-import io.github.granuch.tomesmith.ui.duration
 import io.github.granuch.tomesmith.ui.isDark
 import io.github.granuch.tomesmith.ui.message
 import io.github.granuch.tomesmith.ui.pageText
 import io.github.granuch.tomesmith.ui.pages
 import io.github.granuch.tomesmith.ui.shareFile
-import java.util.Date
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, SHARE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, REVIEW, PICTURE, AUTO }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, SHARE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, REVIEW, PICTURE, AUTO, LINES }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
+
+/** As high as the bar of chapters and the line below it. */
+private val BAR_HEIGHT = 50.dp
 
 /** The book was opened at a place where [query] was found: the [nth] one that begins at [start]. */
 data class Arrival(val query: String, val start: Int, val nth: Int)
@@ -122,6 +105,8 @@ fun ReaderScreen(
     onPassword: (String) -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onOwnText: (Boolean) -> Unit,
+    readToday: Flow<Long>,
+    onLines: ((PageLines) -> PageLines) -> Unit,
     onBrightness: (Float?) -> Unit,
     onDirection: (ReadingDirection) -> Unit,
     onChooseFont: () -> Unit,
@@ -135,7 +120,7 @@ fun ReaderScreen(
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
         is ReaderState.Locked -> PasswordScreen(state, onPassword, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, arrival, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onOwnText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, arrival, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onOwnText, readToday, onLines, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
     }
 }
 
@@ -177,6 +162,8 @@ private fun OpenedBook(
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onOwnText: (Boolean) -> Unit,
+    readToday: Flow<Long>,
+    onLines: ((PageLines) -> PageLines) -> Unit,
     onBrightness: (Float?) -> Unit,
     onDirection: (ReadingDirection) -> Unit,
     onChooseFont: () -> Unit,
@@ -283,6 +270,11 @@ private fun OpenedBook(
     if (overlay == Overlay.AUTO) AutoReading(pager, place.page, speed, autoPercent, state.book.pages != null, onStop = { overlay = Overlay.NONE })
     // A panel over the page or selected words come first.
     if (text.volumeKeys && overlay == Overlay.NONE && selection == null) TurnWithVolumeKeys { pager?.turn(it) }
+    // While somebody tries the lines out, the page keeps its height, or it would be laid out again after every tap.
+    val before = remember(overlay == Overlay.LINES) { look.lines }
+    val lines = if (overlay == Overlay.LINES) before else look.lines
+    val today by produceState<Long?>(null, LineItem.READ_TODAY in look.lines) { if (LineItem.READ_TODAY in look.lines) readToday.collect { value = it } }
+    val values = LineValues(state, place, number, speed, today, rememberPhoneSigns())
     val bookmarked = hasBookmark(notes.bookmarks, place.page)
     val colors = MaterialTheme.colorScheme
     val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text, colors.isDark)
@@ -296,7 +288,7 @@ private fun OpenedBook(
         // Only the camera cutout moves the text. The system bars appear over it, so that opening the
         // menu does not lay out the pages again.
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-            ClockAndBattery(if (place.page == null || state.book.pages != null) null else chapterOf(state, place.offset), bookmarked)
+            TopLine(lines, values, bookmarked)
             val pages = state.book.pages
             if (pages != null) {
                 val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft, colors.primary.toArgb(), text.cropMargins, colors.isDark)
@@ -398,7 +390,8 @@ private fun OpenedBook(
                 )
             }
             Box {
-                Progress(state, place, number, rightToLeft, speed, jumpBack)
+                BottomLine(lines, values, rightToLeft, jumpBack)
+                val over = if (lines.hasBottom && lines.chapterBar) Modifier.matchParentSize() else lifted(BAR_HEIGHT)
                 if (overlay == Overlay.FOUND) {
                     FoundBar(
                         selected = selectedHit,
@@ -406,10 +399,10 @@ private fun OpenedBook(
                         onList = { overlay = Overlay.SEARCH },
                         onSelect = selectHit,
                         onClose = { overlay = Overlay.NONE },
-                        modifier = Modifier.matchParentSize(),
+                        modifier = over,
                     )
                 }
-                if (overlay == Overlay.AUTO) AutoBar(autoPercent, { autoPercent = it }, { overlay = Overlay.NONE }, Modifier.matchParentSize())
+                if (overlay == Overlay.AUTO) AutoBar(autoPercent, { autoPercent = it }, { overlay = Overlay.NONE }, over)
             }
         }
         selection?.takeIf { it.settled }?.let { now ->
@@ -623,155 +616,12 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
-            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, state.book.pages?.isArt == false, onDirection, ownFont, fontError, look.own, onOwnText, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
+            Overlay.LINES -> LinesEditor(look.lines, values, rightToLeft, onLines, onClose = { overlay = Overlay.NONE })
+            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, state.book.pages?.isArt == false, onDirection, ownFont, fontError, look.own, onOwnText, onText, onChooseFont, { overlay = Overlay.LINES }, brightness, Modifier.align(Alignment.BottomCenter))
         }
         lightFilter(text.warmth, brightness.level)?.let { LightFilter(it, Modifier.matchParentSize()) }
         // Far enough from the edge that the finger does not cover it, and above the filter: it shows the way back from the dark.
         if (brightness.isSliding) BrightnessMeter(brightness.level ?: 0f, Modifier.align(Alignment.CenterStart).padding(start = 88.dp))
-    }
-}
-
-/** Which chapter this is and how many there are; null when there is only one. */
-private fun chapterOf(state: ReaderState.Ready, offset: Int): Pair<Int, Int>? =
-    (segmentAt(state.segments, offset) + 1 to state.segments.size).takeIf { it.second > 1 }
-
-/** A thin line at the top, on both sides of a camera that may be in the middle. A small ribbon stands for a bookmark. */
-@Composable
-private fun ClockAndBattery(chapter: Pair<Int, Int>?, bookmarked: Boolean) {
-    val context = LocalContext.current
-    var time by remember { mutableStateOf("") }
-    var battery by remember { mutableStateOf<Battery?>(null) }
-    DisposableEffect(context) {
-        fun readTime() {
-            time = DateFormat.getTimeFormat(context).format(Date())
-        }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action != Intent.ACTION_BATTERY_CHANGED) return readTime()
-                // Comes with every change, also when the phone is plugged in or unplugged.
-                battery = batteryOf(
-                    level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
-                    scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0),
-                    plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
-                    status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN),
-                )
-            }
-        }
-        readTime()
-        val events = IntentFilter().apply {
-            addAction(Intent.ACTION_TIME_TICK)
-            addAction(Intent.ACTION_TIME_CHANGED)
-            addAction(Intent.ACTION_TIMEZONE_CHANGED)
-            addAction(Intent.ACTION_BATTERY_CHANGED)
-        }
-        context.registerReceiver(receiver, events)
-        onDispose { context.unregisterReceiver(receiver) }
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .padding(horizontal = 24.dp),
-        // The room for the camera.
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val color = MaterialTheme.colorScheme.onSurfaceVariant
-        val style = MaterialTheme.typography.labelSmall
-        Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
-            Text(time, color = color, maxLines = 1, style = style)
-            chapter?.let { (which, of) -> Text(stringResource(R.string.chapter_of, which, of), color = color, overflow = TextOverflow.Ellipsis, maxLines = 1, style = style) }
-        }
-        Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp, Alignment.End), Alignment.CenterVertically) {
-            if (bookmarked) Icon(painterResource(R.drawable.ic_bookmark_set), stringResource(R.string.bookmark_here), Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
-            battery?.let { (percent, charging) ->
-                val spoken = stringResource(R.string.battery_charging, percent)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.battery, percent),
-                        // With large letters the words give way, not the sign.
-                        modifier = Modifier.weight(1f, fill = false).then(if (charging) Modifier.semantics { contentDescription = spoken } else Modifier),
-                        color = color,
-                        maxLines = 1,
-                        style = style,
-                    )
-                    // As high as the line, so that it grows with the letters.
-                    if (charging) Icon(painterResource(R.drawable.ic_charging), null, Modifier.size(with(LocalDensity.current) { style.lineHeight.toDp() }), color)
-                }
-            }
-        }
-    }
-}
-
-/** The line below the page. Right after a jump it also offers the way back. */
-@Composable
-private fun Progress(state: ReaderState.Ready, place: Place, number: PageNumber?, rightToLeft: Boolean, speed: Speed?, onJumpBack: () -> Unit) {
-    val length = state.book.content.length
-    // The empty texts keep the height while the first page is not there yet.
-    val shown = place.page != null
-    Box {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 14.dp)) {
-            ChapterBar(state, if (!shown) 0 else if (percentAt(place, length) == 100) length else place.offset, rightToLeft)
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                val style = MaterialTheme.typography.labelMedium
-                val page = number?.let { stringResource(R.string.page_of, it.page, it.of) }.orEmpty()
-                Text(
-                    text = when {
-                        !shown -> ""
-                        state.book.pages != null -> stringResource(R.string.page_of, place.offset + 1, length)
-                        number == null -> ""
-                        else -> stringResource(if (number.exact) R.string.page_short else R.string.page_short_guessed, number.page, number.of)
-                    },
-                    modifier = if (shown && number != null) Modifier.semantics { contentDescription = page } else Modifier,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    style = style,
-                )
-                // The way back after a jump needs this place.
-                if (place.page != null && speed != null && percentAt(place, length) < 100 && !(place.returnTo != null && place.justJumped)) {
-                    val end = segmentEnd(state.segments, place.offset, length)
-                    if (state.segments.size > 1 && end < length) {
-                        Text(stringResource(R.string.left_in_chapter, duration(speed.timeFor(end - place.offset))), Modifier.weight(1f, fill = false).padding(start = 8.dp), overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = style)
-                    }
-                    Text(stringResource(R.string.left_in_book, duration(speed.timeFor(length - place.offset))), Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = style)
-                }
-                Text(if (!shown) "" else stringResource(R.string.percent, percentAt(place, length)), fontWeight = FontWeight.Bold, style = style)
-            }
-        }
-        if (place.returnTo != null && place.justJumped) {
-            Text(
-                text = stringResource(R.string.back_to_percent, percentOf(place.returnTo, length)),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .clickable(onClick = onJumpBack, role = Role.Button)
-                    // The place to tap reaches above the words, which stay on the line of the others.
-                    .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 14.dp),
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
-    }
-}
-
-/** Divided into chapters, so it shows both the place in the book and in the chapter. It fills up to the side where the next page is. */
-@Composable
-internal fun ChapterBar(state: ReaderState.Ready, offset: Int, rightToLeft: Boolean, modifier: Modifier = Modifier) {
-    val length = state.book.content.length
-    val read = MaterialTheme.colorScheme.primary
-    val unread = MaterialTheme.colorScheme.pages
-    Canvas(modifier.fillMaxWidth().height(6.dp)) {
-        val gap = if (state.segments.size > 30) 1.dp.toPx() else 2.dp.toPx()
-        val shown = size.width * offset / length
-        state.segments.forEachIndexed { i, start ->
-            val left = size.width * start / length
-            val right = if (i == state.segments.lastIndex) size.width else size.width * state.segments[i + 1] / length - gap
-            if (right <= left) return@forEachIndexed
-            fun draw(color: Color, to: Float) = drawRect(color, Offset(if (rightToLeft) size.width - to else left, 0f), Size(to - left, size.height))
-            draw(unread, right)
-            if (shown > left) draw(read, minOf(shown, right))
-        }
     }
 }
 
