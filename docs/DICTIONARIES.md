@@ -12,11 +12,11 @@ Tap a dictionary in the list to put it first or to delete it.
 
 ## Where to find free ones
 
-- **[FreeDict](https://freedict.org/downloads/)**: many pairs of languages, among them English and Russian. Choose the version for StarDict.
-- **[Dictionaries made from Wiktionary](https://github.com/Vuizur/Wiktionary-Dictionaries)**: more than 300 languages into English, among them Russian and Ukrainian. Choose the files that end with `stardict.tar.gz`. They know the forms of words, so “шёл” leads to “идти”.
+- **[FreeDict](https://freedict.org/downloads/)**: many pairs of languages. Choose the version for StarDict.
+- **[Dictionaries made from Wiktionary](https://github.com/Vuizur/Wiktionary-Dictionaries)**: more than 300 languages into English. Choose the files that end with `stardict.tar.gz`. They know the forms of words.
 
 These projects have nothing to do with Tomesmith, and every dictionary has its own license.
 
 ## Forms of words
 
-A book says “children” or “заплакал”, and a dictionary often knows only “child” and “заплакать”. Tomesmith looks for the word as it is, then for the word that it is a form of. Some dictionaries bring a list of forms, and it helps all your other dictionaries too. For English there are rules and a list of irregular words in Tomesmith itself. When nothing is found, you see similar words, and they are called that.
+A book says “children” or “ran”, and a dictionary often knows only “child” and “run”. Tomesmith looks for the word as it is, then for the word that it is a form of. Some dictionaries bring a list of forms, and it helps all your other dictionaries too. For English there are rules and a list of irregular words in Tomesmith itself. When nothing is found, you see similar words, and they are called that.

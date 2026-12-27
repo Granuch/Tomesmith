@@ -56,7 +56,7 @@ Dictionaries of your own: hold a finger on a word, and its meaning is there, wit
 ### Dictionaries
 - Add dictionaries for StarDict in the settings, under “Dictionaries”: the archive as you have downloaded it, or the single files. A page on GitHub says where to find free ones. None is built in.
 - “Look up” shows what all your dictionaries say. Other apps are still there, one tap further. Without a dictionary everything is as before.
-- The form in the book does not have to be the one in the dictionary: “children” leads to “child” and “ran” to “run”. Dictionaries that know the forms of their words help all the others, so “шёл” leads to “идти”.
+- The form in the book does not have to be the one in the dictionary: “children” leads to “child” and “ran” to “run”. Dictionaries that know the forms of their words help all the others.
 - When a word is not there, similar ones are offered, and they are called similar.
 - Choose which dictionary answers first, switch one off, or delete it.
 
