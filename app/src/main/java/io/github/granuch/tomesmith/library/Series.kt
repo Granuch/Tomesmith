@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.library
 import io.github.granuch.tomesmith.book.folded
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
+import io.github.granuch.tomesmith.stats.BookReading
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -10,7 +11,7 @@ import kotlin.math.floor
 data class NextVolume(val book: LibraryBook, val skipped: IntRange? = null)
 
 /** What is offered at the end of [book]. [next] is null when there is nothing to go on with. */
-data class EndOfBook(val book: LibraryBook, val next: NextVolume?)
+data class EndOfBook(val book: LibraryBook, val next: NextVolume?, val reading: BookReading? = null)
 
 private fun List<LibraryBook>.ofSeries(name: String) = folded(name).let { wanted -> filter { book -> book.series?.let(::folded) == wanted } }
 

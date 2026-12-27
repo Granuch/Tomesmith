@@ -163,6 +163,20 @@ interface LibraryDao {
     )
     fun versionFacts(): Flow<List<VersionFacts>>
 
+    /** Also those whose file is gone. */
+    @Query(
+        """
+        SELECT b.id, b.format, b.title, b.seriesNumber, b.identifier,
+            (SELECT group_concat(name, ', ') FROM (
+                SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
+                WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors,
+            COALESCE((SELECT MAX(f.modifiedAt) FROM book_file f WHERE f.bookId = b.id), 0) AS modifiedAt,
+            EXISTS (SELECT 1 FROM version_kept k WHERE k.bookId = b.id) AS kept
+        FROM book b
+        """,
+    )
+    fun allVersionFacts(): Flow<List<VersionFacts>>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun keepVersions(versions: List<VersionKeptEntity>)
 

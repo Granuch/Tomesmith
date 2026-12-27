@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -36,6 +37,7 @@ import io.github.granuch.tomesmith.library.seriesLine
 import io.github.granuch.tomesmith.library.skippedVolumes
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.RatingRow
+import io.github.granuch.tomesmith.ui.duration
 import java.io.File
 import kotlinx.coroutines.flow.StateFlow
 
@@ -58,6 +60,9 @@ internal fun EndPanel(actions: EndActions, review: BookReviewEntity?, onRate: (I
     BottomPanel(title, onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 8.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            shown.reading?.let { reading ->
+                Text(pluralStringResource(if (reading.whole) R.plurals.end_reading else R.plurals.reading_days_here, reading.days, duration(reading.readMs), reading.days), Modifier.padding(top = 6.dp))
+            }
             Text(stringResource(R.string.rating), Modifier.padding(top = 14.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             RatingRow(review?.rating, onRate)
             Line(R.drawable.ic_note, if (review?.review == null) R.string.review_write else R.string.review_edit, onReview)

@@ -24,6 +24,10 @@ import io.github.granuch.tomesmith.data.ReadingDao
 import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.ShelfBookEntity
 import io.github.granuch.tomesmith.data.ShelfEntity
+import io.github.granuch.tomesmith.stats.BookReading
+import io.github.granuch.tomesmith.stats.pagesOf
+import io.github.granuch.tomesmith.stats.readingOf
+import io.github.granuch.tomesmith.stats.timeLeft
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +44,7 @@ import kotlinx.coroutines.withContext
 enum class RemovalProblem { PERMISSION, OTHER_FOLDER, FAILED }
 
 /** Everything the page of one book shows. [stored] is what the file says. */
-data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0, val annotation: String? = null, val finishes: List<BookFinishEntity> = emptyList(), val review: BookReviewEntity? = null)
+data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0, val annotation: String? = null, val finishes: List<BookFinishEntity> = emptyList(), val review: BookReviewEntity? = null, val reading: BookReading? = null, val leftMs: Long? = null)
 
 class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val reading: ReadingDao, private val notes: NotesDao, private val remover: BookRemover) : ViewModel() {
     /** Why the book is still there after the user wanted to delete it. */
@@ -55,7 +59,9 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, p
     }.combine(notes.quotes(bookId)) { details, quotes -> details?.copy(quotes = quotes.size) }
         .combine(library.annotationChanges(bookId)) { details, annotation -> details?.copy(annotation = annotation) }
         .combine(reading.finishesOf(bookId)) { details, finishes -> details?.copy(finishes = finishes) }
-        .combine(notes.review(bookId)) { details, review -> details?.copy(review = review) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .combine(notes.review(bookId)) { details, review -> details?.copy(review = review) }
+        .combine(pagesOf(bookId, reading, library)) { details, pages -> details?.copy(reading = readingOf(pages.pages, until = with(details.book) { if (status == BookStatus.FINISHED) length else charOffset })) }
+        .combine(reading.paces()) { details, paces -> details?.copy(leftMs = timeLeft(details.book, paces)) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setStatus(status: BookStatus) {
         viewModelScope.launch { library.setStatus(bookId, status) }

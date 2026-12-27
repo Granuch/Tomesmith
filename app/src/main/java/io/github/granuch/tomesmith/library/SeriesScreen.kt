@@ -35,7 +35,10 @@ import kotlinx.coroutines.flow.stateIn
 
 class SeriesViewModel(name: String, library: LibraryDao, reading: ReadingDao) : ViewModel() {
     /** Null until the data has arrived from the disk. */
-    val state: StateFlow<SeriesDetails?> = combine(library.books(), reading.bookTimes()) { books, times -> seriesDetails(name, books, times.associate { it.bookId to it.readMs }) }
+    val state: StateFlow<SeriesDetails?> = combine(library.books(), reading.bookTimes(), library.allVersionFacts()) { books, times, versions ->
+        val same = sameBooks(versions)
+        seriesDetails(name, books, times.groupBy({ same[it.bookId] ?: it.bookId }, { it.readMs }).mapValues { (_, all) -> all.sum() })
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
 

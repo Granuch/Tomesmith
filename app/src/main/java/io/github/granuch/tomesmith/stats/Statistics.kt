@@ -6,6 +6,8 @@ import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.ReadTime
 import io.github.granuch.tomesmith.data.SessionTime
+import io.github.granuch.tomesmith.data.VersionFacts
+import io.github.granuch.tomesmith.library.sameBooks
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -62,22 +64,28 @@ class History(
     sessions: List<SessionTime>,
     private val paces: List<BookPace> = emptyList(),
     finishes: List<BookFinishEntity> = emptyList(),
+    versions: List<VersionFacts> = emptyList(),
 ) {
     private val zones = HashMap<String, ZoneId>()
     private val byId = books.associateBy { it.id }
+
+    /** What was read in an older version belongs to the newest one that was read. */
+    private val same = sameBooks(versions.filter { it.id in byId })
+
+    private fun one(bookId: Long): Long = same[bookId] ?: bookId
 
     private fun local(time: Long, zone: String): LocalDateTime = Instant.ofEpochMilli(time).atZone(zones.getOrPut(zone) { ZoneId.of(zone) }).toLocalDateTime()
 
     val moments: List<Moment> = times.map { time ->
         val at = local(time.startedAt, time.zone)
-        Moment(time.bookId, at.toLocalDate(), at.hour * 4 + at.minute / 15, time.readMs, time.length, time.paceMs)
+        Moment(one(time.bookId), at.toLocalDate(), at.hour * 4 + at.minute / 15, time.readMs, time.length, time.paceMs)
     }
-    val sessions: List<Session> = sessions.mapNotNull { session -> byId[session.bookId]?.let { Session(session.id, it, local(session.startedAt, session.zone), session.readMs) } }
+    val sessions: List<Session> = sessions.mapNotNull { session -> byId[one(session.bookId)]?.let { Session(session.id, it, local(session.startedAt, session.zone), session.readMs) } }
     val totalMs: Long = moments.sumOf { it.readMs }
 
     /** In the order of time, and those without a day at the end of their year. A book that was read again is there again. */
     val finished: List<FinishedBook> = finishes.sortedBy { it.finishedAt }
-        .mapNotNull { finish -> byId[finish.bookId]?.let { FinishedBook(it, local(finish.finishedAt, finish.zone).toLocalDate(), finish.yearOnly) } }
+        .mapNotNull { finish -> byId[one(finish.bookId)]?.let { FinishedBook(it, local(finish.finishedAt, finish.zone).toLocalDate(), finish.yearOnly) } }
         .sortedWith(compareBy({ it.date.year }, { it.yearOnly }))
 
     /** The first day with a book, or null when nothing was read yet. */
@@ -89,7 +97,7 @@ class History(
         .sortedByDescending { it.lastReadAt }
         .take(5)
         .map { book ->
-            val left = speedOf(book.id, book.format, paces)?.timeFor(book.length!! - (book.charOffset ?: 0))
+            val left = timeLeft(book, paces)
             val days = moments.filter { it.bookId == book.id }.groupBy { it.date }.mapValues { (_, all) -> all.sumOf(Moment::readMs) }
             CurrentBook(book, left, left?.let { finishDay(it, days, today) })
         }

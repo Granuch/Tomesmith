@@ -27,6 +27,18 @@ class VersionsTest {
 
     @Test fun withoutANumberTheAuthorsDecide() = assertEquals(listOf(2L to listOf(1L)), found(book(1, "Стёпь", author = "А. Чехов"), book(2, "Степь", author = "а. чехов")))
 
+    @Test fun theTimeOfAllVersionsBelongsToOneBook() {
+        // The file of the first one is gone, so nobody knows when it was changed.
+        val books = listOf(book(1, "The Road", "x", at = 0), book(2, "The Road", "x", at = 30), book(3, "The Road", "x", at = 20), book(4, "The River", "y"), book(5, "Unknown", "a"), book(6, "Unknown", "b"))
+        assertEquals(mapOf(1L to 2L, 3L to 2L), sameBooks(books))
+        for (id in 1L..3L) assertEquals(setOf(1L, 2L, 3L), allVersions(id, books).toSet())
+        assertEquals(listOf(4L), allVersions(4, books))
+        assertEquals(listOf(5L), allVersions(5, books))
+        val kept = books.map { if (it.id == 3L) it.copy(kept = true) else it }
+        assertEquals("The user wants to have both", mapOf(1L to 2L), sameBooks(kept))
+        assertEquals(listOf(3L), allVersions(3, kept))
+    }
+
     @Test fun whatTheUserKeptIsNotOfferedAgain() {
         assertEquals(emptyList<Any>(), found(book(1, "The Road", "x", kept = true), book(2, "The Road", "x")))
         // A third version makes the second one old, and only that one is asked about.

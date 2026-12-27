@@ -2,6 +2,18 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.5] - 2026-12-27
+
+How long did this book take? Its page tells you, and so does the end of the book.
+
+### Books
+- The page of a book says how long you have read it and on how many days, and how long it still takes when you are not through yet. Books that you have read before this version have their time too.
+- After the last page you see how long the book took you. When you have read it again, only the last time counts.
+- When a part of the book was read in another reader, it says “in Tomesmith”, because that part is not known here. Without any time nothing is said.
+
+### Statistics
+- When the file of a book was replaced by a newer version, the time from before counts for the same book: in the statistics, in the year in books and on the page of a series. Until now the versions stood there as separate books.
+
 ## [0.11.4] - 2026-12-27
 
 Meanings are easier to read, above all when the phone is held sideways.

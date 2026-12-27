@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.ReadingDao
+import io.github.granuch.tomesmith.data.VersionFacts
 import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -21,7 +22,9 @@ import kotlinx.coroutines.launch
 class StatisticsState(val span: Span, val shown: PeriodStatistics?, val totalMs: Long, val current: List<CurrentBook>, val undated: Int = 0)
 
 internal fun historyOf(reading: ReadingDao, library: LibraryDao): Flow<History> =
-    combine(reading.readTimes(), library.readBooks(), reading.sessionTimes(), reading.paces(), reading.finishes(), ::History)
+    combine(reading.readTimes(), library.readBooks(), reading.sessionTimes(), reading.paces(), reading.finishes()) { times, books, sessions, paces, finishes ->
+        { versions: List<VersionFacts> -> History(times, books, sessions, paces, finishes, versions) }
+    }.combine(library.allVersionFacts()) { history, versions -> history(versions) }
 
 class StatisticsViewModel(private val reading: ReadingDao, library: LibraryDao, private val saved: SavedStateHandle) : ViewModel() {
     private val span = saved.getStateFlow(SPAN, Span.WEEK.name)

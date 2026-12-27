@@ -46,6 +46,21 @@ class ReadingDaoTest {
         assertEquals(ReadTime(8, "UTC", 0, readMs = 270_000, length = 160, paceMs = 230_000), reading.readTimes().first().single { it.bookId == 8L })
     }
 
+    @Test fun whatWasReadInSeveralVersionsComesTogether() = runBlocking {
+        reading.deleteSession(2)
+        val session = reading.startSession(ReadingSessionEntity(bookId = 8, startedAt = 5, zone = "UTC"))
+        fun visit(at: Long, counted: Long, from: Int, to: Int) = PageVisitEntity(sessionId = session, openedAt = at, shownMs = 9_000, countedMs = counted, startOffset = from, endOffset = to)
+        reading.addVisit(visit(20, 9_000, from = 50, to = 100))
+        reading.addVisit(visit(10, 7_000, from = 0, to = 50))
+        reading.addVisit(visit(30, 0, from = 100, to = 200))
+        assertEquals(listOf(ReadPage(10, "UTC", 7_000, 0, 50), ReadPage(20, "UTC", 9_000, 50, 100)), reading.readPages(listOf(8)).first())
+        assertEquals("Several versions together", 60_000L + 16_000, reading.readPages(listOf(7, 8)).first().sumOf { it.readMs })
+        assertEquals(emptyList<ReadPage>(), reading.readPages(emptyList()).first())
+        reading.saveFinish(BookFinishEntity(bookId = 8, finishedAt = 40, zone = "UTC"))
+        assertEquals(listOf(40L), reading.finishTimes(listOf(7, 8)).first().filter { it == 40L })
+        assertEquals("Also books without a file", setOf(7L, 8L), database.library().allVersionFacts().first().map { it.id }.toSet().intersect(setOf(7L, 8L)))
+    }
+
     @Test fun leafingBackIsNotReadingAgain() = runBlocking {
         suspend fun read(at: Long, from: Int, to: Int, counted: Long = 5_000) = reading.addVisit(PageVisitEntity(sessionId = 1, openedAt = at, shownMs = counted, countedMs = counted, startOffset = from, endOffset = to))
         suspend fun days() = reading.finishesOf(7).first().map { it.finishedAt }

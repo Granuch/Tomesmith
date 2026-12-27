@@ -16,6 +16,9 @@ import io.github.granuch.tomesmith.data.ReadingDao
 import io.github.granuch.tomesmith.library.EndOfBook
 import io.github.granuch.tomesmith.library.nextVolume
 import io.github.granuch.tomesmith.stats.Speed
+import io.github.granuch.tomesmith.stats.lastReading
+import io.github.granuch.tomesmith.stats.pagesOf
+import io.github.granuch.tomesmith.stats.readingOf
 import io.github.granuch.tomesmith.stats.speedOf
 import java.io.IOException
 import java.time.LocalDate
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -78,7 +82,11 @@ class ReaderViewModel(
     val readToday: Flow<Long> = reading.readTimes().map { readOn(LocalDate.now(), it) }
 
     /** What is offered after the last page. */
-    val end: StateFlow<EndOfBook?> = library.books().map { books -> books.find { it.id == bookId }?.let { EndOfBook(it, nextVolume(it, books)) } }
+    val end: StateFlow<EndOfBook?> = combine(library.books(), pagesOf(bookId, reading, library)) { books, pages ->
+        books.find { it.id == bookId }?.let { EndOfBook(it, nextVolume(it, books), readingOf(lastReading(pages, it.length ?: 0), until = it.length)) }
+    }
+        // The last page is still on the screen, and its time belongs to the book.
+        .onStart { recorder.finishSaving() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setFavorite(on: Boolean) {
