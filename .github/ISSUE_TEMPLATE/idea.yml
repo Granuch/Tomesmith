@@ -1,0 +1,16 @@
+name: An idea
+description: Something that you miss, or that could be easier
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do, and what is in the way today?
+      description: The need helps more than a finished solution.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How could it look?
+      description: Another reader that does it well is a good answer too.
