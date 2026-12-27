@@ -2,6 +2,13 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.6] - 2026-12-27
+
+A tap can no longer wait for a text that never comes.
+
+### Fixed
+- Very rarely the page engine of Android does not say that a part of the text is drawn. Then the next page did not come, and taps did nothing until the book was opened again. Now the book goes on by itself after two seconds. This was seen once in a test on Android 13, and never on a phone.
+
 ## [0.11.5] - 2026-12-27
 
 How long did this book take? Its page tells you, and so does the end of the book.
