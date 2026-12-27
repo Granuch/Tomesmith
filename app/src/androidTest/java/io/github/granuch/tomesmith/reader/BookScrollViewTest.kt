@@ -227,6 +227,22 @@ class BookScrollViewTest {
         generateSequence { next() }.first { it.start > first.end }
     }
 
+    /** On GitHub the engine of Android 13 seems to have done that once, and the second tap waited for ever. */
+    @Test fun anAnswerThatTheEngineForgetsStopsNothing() {
+        open(0)
+        val first = last()
+        main {
+            val ask = view.askDrawn
+            var asked = 0
+            // Every part asks twice, so each of them loses an answer sooner or later.
+            view.askDrawn = { web, answer -> if (++asked % 3 == 0) Unit else ask(web, answer) }
+            view.restyle(style(size = 21))
+            view.turn(1)
+            view.turn(1)
+        }
+        generateSequence { next() }.first { it.start > first.end }
+    }
+
     /** They wait for a whole screen of text. Otherwise the text would move only as far as it is there. */
     @Test fun quickTapsBeforeTheNextPartIsThereAreNotLost() {
         open(0)

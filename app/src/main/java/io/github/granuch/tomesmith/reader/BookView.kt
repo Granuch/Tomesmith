@@ -467,6 +467,13 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         this.pictures = pictures
     }
 
+    /** Asks the engine to tell when a part is drawn. Tests take its place. */
+    internal var askDrawn: (WebView, () -> Unit) -> Unit = { web, answer ->
+        web.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) = answer()
+        })
+    }
+
     /** A web page with one part of the book. */
     protected abstract inner class PartWeb(val index: Int) {
         val web = WebView(context)
@@ -513,12 +520,29 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
             }
         }
 
+        /**
+         * The engine of Android 13 seems to have kept its answer once, and then the text would wait for this part for ever, and
+         * every tap for the text. At worst a part that is not drawn yet is shown a moment too early.
+         */
         protected fun whenDrawn(action: () -> Unit) {
-            web.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
-                override fun onComplete(requestId: Long) {
-                    if (!destroyed) action()
-                }
-            })
+            var waits = true
+            fun goOn() {
+                if (!waits || destroyed) return
+                waits = false
+                action()
+            }
+            askDrawn(web, ::goOn)
+            fun watch() {
+                postDelayed({
+                    if (!waits || destroyed) return@postDelayed
+                    // Nothing is drawn while the book is not on the screen.
+                    if (windowVisibility != VISIBLE) return@postDelayed watch()
+                    Log.w(TAG, "The engine did not say that part $index is drawn")
+                    web.invalidate()
+                    goOn()
+                }, DRAWN_AFTER_MS)
+            }
+            watch()
         }
 
         private inner class Client : WebViewClient() {
@@ -566,6 +590,9 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
         /** How long a finger waits at the end of the page before the selection goes on over the next one. */
         const val TURN_AFTER_MS = 700L
+
+        /** Drawing takes a small part of a second, also on a slow phone. */
+        const val DRAWN_AFTER_MS = 2_000L
 
         /** How long the reading rests before pages are counted, and the pause between two parts. */
         const val COUNT_AFTER_MS = 1_000L
