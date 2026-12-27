@@ -20,6 +20,9 @@ import io.github.granuch.tomesmith.book.ContentBuilder
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
+import io.github.granuch.tomesmith.settings.TapAction
+import io.github.granuch.tomesmith.settings.TapLayout
+import io.github.granuch.tomesmith.settings.TapZones
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -393,6 +396,31 @@ class BookPagerViewTest {
     }
 
     /** A tap at the place in the middle of [area], moved by ([dx], [dy]) dp. */
+    @Test fun aTapDoesWhatItsPartIsThereFor() {
+        open(text(parts = 1, paragraphs = 60), 0)
+        val first = next().first
+        val done = LinkedBlockingQueue<Any>()
+        fun tapAt(x: Float, y: Float) = Finger(pager.width * x, pager.height * y).lift()
+        main {
+            pager.onCenterTap = { done += "menu" }
+            pager.onAction = { done += it }
+            pager.zones = TapZones(TapLayout.ONE_HAND)
+        }
+        tapAt(0.5f, 0.6f)
+        val second = next().first
+        assertEquals("The middle turns too", first.end, second.start)
+        tapAt(0.1f, 0.1f)
+        assertEquals(first, next().first)
+        tapAt(0.5f, 0.1f)
+        assertEquals("menu", done.poll(5, TimeUnit.SECONDS))
+        main { pager.zones = TapZones(TapLayout.OWN) }
+        tapAt(0.9f, 0.1f)
+        assertEquals(TapAction.BOOKMARK, done.poll(5, TimeUnit.SECONDS))
+        tapAt(0.5f, 0.1f)
+        assertEquals(TapAction.CONTENTS, done.poll(5, TimeUnit.SECONDS))
+        assertEquals("None of them has turned the page", null, shown.poll(300, TimeUnit.MILLISECONDS))
+    }
+
     private fun tap(area: List<Double>, dx: Float = 0f, dy: Float = 0f) = main {
         val density = activity.resources.displayMetrics.density
         val start = SystemClock.uptimeMillis()

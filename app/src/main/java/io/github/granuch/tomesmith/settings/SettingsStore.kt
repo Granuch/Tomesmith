@@ -38,6 +38,13 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     val text: Flow<TextSettings> = store.data.map(::readText).distinctUntilChanged()
 
+    /** What a tap on every part of the page does, for all books. */
+    val tapZones: Flow<TapZones> = store.data.map { TapZones.decode(it[TAP_ZONES]) }.distinctUntilChanged()
+
+    suspend fun updateTapZones(change: (TapZones) -> TapZones) {
+        store.edit { it[TAP_ZONES] = change(TapZones.decode(it[TAP_ZONES])).encode() }
+    }
+
     /** The lines above and below the page, for all books. */
     val lines: Flow<PageLines> = store.data.map { PageLines.decode(it[PAGE_LINES]) }.distinctUntilChanged()
 
@@ -252,6 +259,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .put("warmth", text.warmth)
             .put("rotation", text.rotation.name)
             .put("pageLines", lines.first().encode())
+            .put("tapZones", tapZones.first().encode())
             .put("keepWords", keepWords.first())
             .put("checkUpdates", checkUpdates.first())
     }
@@ -261,6 +269,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         AppTheme.entries.find { it.name == saved.optString("theme") }?.let { setTheme(it) }
         if (saved.has("keepWords")) setKeepWords(saved.getBoolean("keepWords"))
         if (saved.has("checkUpdates")) setCheckUpdates(saved.getBoolean("checkUpdates"))
+        if (saved.has("tapZones")) updateTapZones { TapZones.decode(saved.getString("tapZones")) }
         if (saved.has("pageLines")) updateLines { PageLines.decode(saved.getString("pageLines")) }
         updateLibrary { now ->
             LibraryView(
@@ -332,6 +341,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val CROP_MARGINS = booleanPreferencesKey("cropMargins")
         private val SCROLL_PAGES = booleanPreferencesKey("scrollPages")
         private val WARMTH = intPreferencesKey("warmth")
+        private val TAP_ZONES = stringPreferencesKey("tapZones")
         private val PAGE_LINES = stringPreferencesKey("pageLines")
         private val ROTATION = stringPreferencesKey("rotation")
         private val ANIMATION = booleanPreferencesKey("animation")

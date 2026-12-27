@@ -412,6 +412,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onOwnText = lookModel::setOwn,
                             readToday = model.readToday,
                             onLines = lookModel::changeLines,
+                            onZones = lookModel::changeZones,
                             onBrightness = lookModel::setBrightness,
                             onDirection = model::setDirection,
                             // Many file managers do not know the type of a font, so every file is offered.

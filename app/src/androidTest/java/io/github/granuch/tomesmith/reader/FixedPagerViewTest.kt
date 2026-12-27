@@ -23,6 +23,9 @@ import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
 import io.github.granuch.tomesmith.book.textPdf
 import io.github.granuch.tomesmith.data.QuoteColor
+import io.github.granuch.tomesmith.settings.TapAction
+import io.github.granuch.tomesmith.settings.TapLayout
+import io.github.granuch.tomesmith.settings.TapZones
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -195,6 +198,47 @@ class FixedPagerViewTest {
         touch(0.8f to 0.5f, 0.2f to 0.5f)
         main { assertEquals(1, ends) }
         nothing()
+    }
+
+    @Test fun aTapDoesWhatItsPartIsThereFor() {
+        open(1)
+        val actions = LinkedBlockingQueue<TapAction>()
+        main {
+            pager.onAction = { actions += it }
+            pager.zones = TapZones(TapLayout.ONE_HAND)
+        }
+        touch(0.5f to 0.8f)
+        assertEquals("The middle turns too", 2 to true, next())
+        touch(0.1f to 0.1f)
+        assertEquals(1 to true, next())
+        // Where a tap turns, two quick ones are two turns and enlarge nothing.
+        val whole = redWidth()
+        doubleTapAt(0.5f to 0.5f)
+        assertEquals(listOf(2, 3), List(2) { next().first })
+        nothing()
+        assertEquals(whole, redWidth())
+        assertEquals(0, centerTaps)
+        touch(0.5f to 0.1f)
+        Thread.sleep(600)
+        assertEquals(1, centerTaps)
+
+        main { pager.zones = TapZones(TapLayout.OWN).with(3, TapAction.BOOKMARK) }
+        touch(0.1f to 0.4f)
+        assertEquals(TapAction.BOOKMARK, actions.poll(5, TimeUnit.SECONDS))
+        // Nothing to turn here, so a double tap can enlarge, and it is no bookmark.
+        doubleTapAt(0.1f to 0.4f)
+        assertTrue("Enlarged", redWidthAfter(whole) != whole)
+        nothing()
+        assertEquals(null, actions.poll(600, TimeUnit.MILLISECONDS))
+    }
+
+    @Test fun inAMangaThePartsChangeSides() {
+        open(1, look = PagesLook(Color.WHITE, Color.BLACK, true, rightToLeft = true))
+        main { pager.zones = TapZones(TapLayout.ONE_HAND) }
+        touch(0.1f to 0.1f)
+        assertEquals(2 to true, next())
+        touch(0.9f to 0.1f)
+        assertEquals(1 to true, next())
     }
 
     @Test fun aSwipeRightAfterATapIsNoDoubleTap() {

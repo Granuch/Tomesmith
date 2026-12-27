@@ -18,6 +18,8 @@ import androidx.core.graphics.toColorInt
 import io.github.granuch.tomesmith.book.SearchHit
 import io.github.granuch.tomesmith.book.isDrawable
 import io.github.granuch.tomesmith.book.pictureOf
+import io.github.granuch.tomesmith.settings.TapAction
+import io.github.granuch.tomesmith.settings.TapZones
 import java.io.InputStream
 import kotlin.math.hypot
 import org.json.JSONArray
@@ -30,6 +32,12 @@ import org.json.JSONArray
  */
 abstract class BookView(context: Context) : FrameLayout(context), Pager {
     var onCenterTap: () -> Unit = {}
+
+    /** What a tap on every part of the page does. */
+    var zones: TapZones = TapZones()
+
+    /** Called with everything a tap asks for that is neither turning the page nor the menu. */
+    var onAction: (TapAction) -> Unit = {}
 
     /** Called before a tap does anything else. True means that it has closed what lay over the page, and that was all. */
     var onTap: () -> Boolean = { false }
@@ -354,21 +362,23 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     override fun performClick(): Boolean {
         super.performClick()
         if (onTap()) return true
+        val target = zones.at(downX, downY, width, height)
         val link = if (passing) null else linkAt(downX, downY)
+        val quote = if (link == null && target.opensQuotes) quoteAt(downX, downY) else null
         when {
             link != null -> onLink(link)
-            downX < width * 0.3f -> turn(-1)
-            downX > width * 0.7f -> turn(1)
-            else -> tapInTheMiddle(downX, downY)
+            quote != null -> onQuote(quote)
+            target.action.step != null -> turn(target.action.step)
+            target.action == TapAction.MENU -> onCenterTap()
+            else -> onAction(target.action)
         }
         return true
     }
 
-    private fun tapInTheMiddle(x: Float, y: Float) {
+    private fun quoteAt(x: Float, y: Float): Long? {
         val letter = if (passing || quotes.isEmpty()) null else selection.letters?.letterUnder(x, y)
         // Of several quotes that share a word, the shortest one could not be reached otherwise.
-        val quote = quotes.filter { letter != null && letter >= it.range.start && letter < it.range.end }.minByOrNull { it.range.end - it.range.start }
-        if (quote != null) onQuote(quote.id) else onCenterTap()
+        return quotes.filter { letter != null && letter >= it.range.start && letter < it.range.end }.minByOrNull { it.range.end - it.range.start }?.id
     }
 
     /** The target of the link at this place or close to it: the mark of a footnote is tiny. */
