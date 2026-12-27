@@ -2,6 +2,14 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.3] - 2026-12-27
+
+You decide what a tap on every part of the page does.
+
+### Tap zones
+- You decide what a tap on the page does. Open the settings of the text in a book and choose “Tap zones”: both sides as before, nearly the whole page for reading with one hand, above and below, or nine parts of your own.
+- A part can turn the page, open the menu, the contents or the search, set a bookmark, go to the next or the previous chapter or back after a jump, or do nothing. One part always opens the menu.
+
 ## [0.11.2] - 2026-12-27
 
 You decide what stands above and below the page.

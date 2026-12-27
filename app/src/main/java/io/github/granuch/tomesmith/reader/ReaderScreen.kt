@@ -59,6 +59,8 @@ import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.library.ReviewEditor
 import io.github.granuch.tomesmith.settings.LineItem
 import io.github.granuch.tomesmith.settings.PageLines
+import io.github.granuch.tomesmith.settings.TapAction
+import io.github.granuch.tomesmith.settings.TapZones
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.ui.ActionButton
@@ -74,7 +76,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, SHARE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, REVIEW, PICTURE, AUTO, LINES }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, SHARE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, REVIEW, PICTURE, AUTO, LINES, ZONES }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -107,6 +109,7 @@ fun ReaderScreen(
     onOwnText: (Boolean) -> Unit,
     readToday: Flow<Long>,
     onLines: ((PageLines) -> PageLines) -> Unit,
+    onZones: ((TapZones) -> TapZones) -> Unit,
     onBrightness: (Float?) -> Unit,
     onDirection: (ReadingDirection) -> Unit,
     onChooseFont: () -> Unit,
@@ -120,7 +123,7 @@ fun ReaderScreen(
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
         is ReaderState.Locked -> PasswordScreen(state, onPassword, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, arrival, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onOwnText, readToday, onLines, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, arrival, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onOwnText, readToday, onLines, onZones, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
     }
 }
 
@@ -164,6 +167,7 @@ private fun OpenedBook(
     onOwnText: (Boolean) -> Unit,
     readToday: Flow<Long>,
     onLines: ((PageLines) -> PageLines) -> Unit,
+    onZones: ((TapZones) -> TapZones) -> Unit,
     onBrightness: (Float?) -> Unit,
     onDirection: (ReadingDirection) -> Unit,
     onChooseFont: () -> Unit,
@@ -254,6 +258,26 @@ private fun OpenedBook(
         selection = now
         if (now != null) overlay = Overlay.NONE
     }
+    val onBookmark: () -> Unit = { place.page?.let { actions.toggleBookmark(it, if (state.book.pages == null) state.text else null) } }
+    /** Null when there are no words, as in a comic. */
+    val onSearch: (() -> Unit)? = when {
+        state.book.pages == null || state.pagesText != null -> ({ overlay = Overlay.SEARCH })
+        state.book.pages.isArt -> null
+        else -> ({ Toast.makeText(context, R.string.pdf_words_android, Toast.LENGTH_LONG).show() })
+    }
+    /** What a part of the page does besides turning it and opening the menu. */
+    val onTapAction: (TapAction) -> Unit = { action ->
+        val chapters = state.book.content.chapters
+        when (action) {
+            TapAction.BOOKMARK -> onBookmark()
+            TapAction.CONTENTS -> overlay = Overlay.CONTENTS
+            TapAction.SEARCH -> onSearch?.invoke()
+            TapAction.NEXT_CHAPTER -> chapterAfter(chapters, place, state.book.content.length)?.let(jump)
+            TapAction.PREVIOUS_CHAPTER -> chapterBefore(chapters, place)?.let(jump)
+            TapAction.BACK -> jumpBack()
+            TapAction.NEXT_PAGE, TapAction.PREVIOUS_PAGE, TapAction.MENU, TapAction.NOTHING -> Unit
+        }
+    }
     /** A tap beside a menu or a panel only closes it. While found places are looked through, the pages go on turning. */
     val closeOverlay: () -> Boolean = { (overlay != Overlay.NONE && overlay != Overlay.FOUND).also { if (it) overlay = Overlay.NONE } }
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
@@ -316,6 +340,8 @@ private fun OpenedBook(
                         update = {
                             it.onTap = closeOverlay
                             it.onCenterTap = { overlay = Overlay.MENU }
+                            it.zones = look.zones
+                            it.onAction = onTapAction
                             it.onQuote = onQuote
                             it.onSelection = onSelection
                             it.onEnd = { overlay = Overlay.END }
@@ -367,6 +393,8 @@ private fun OpenedBook(
                     update = {
                         it.onTap = closeOverlay
                         it.onCenterTap = { overlay = Overlay.MENU }
+                        it.zones = look.zones
+                        it.onAction = onTapAction
                         it.onPicture = { held ->
                             picture = held
                             overlay = Overlay.PICTURE
@@ -573,12 +601,8 @@ private fun OpenedBook(
                 Menu(
                     title = state.book.title,
                     bookmarked = bookmarked,
-                    onBookmark = { place.page?.let { actions.toggleBookmark(it, if (state.book.pages == null) state.text else null) } },
-                    onSearch = when {
-                        state.book.pages == null || state.pagesText != null -> ({ overlay = Overlay.SEARCH })
-                        state.book.pages.isArt -> null
-                        else -> ({ Toast.makeText(context, R.string.pdf_words_android, Toast.LENGTH_LONG).show() })
-                    },
+                    onBookmark = onBookmark,
+                    onSearch = onSearch,
                     onText = { overlay = Overlay.TEXT },
                     onBack = onBack,
                 )
@@ -616,8 +640,9 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
+            Overlay.ZONES -> ZonesEditor(look.zones, rightToLeft, onZones, onClose = { overlay = Overlay.NONE })
             Overlay.LINES -> LinesEditor(look.lines, values, rightToLeft, onLines, onClose = { overlay = Overlay.NONE })
-            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, state.book.pages?.isArt == false, onDirection, ownFont, fontError, look.own, onOwnText, onText, onChooseFont, { overlay = Overlay.LINES }, brightness, Modifier.align(Alignment.BottomCenter))
+            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, state.book.pages?.isArt == false, onDirection, ownFont, fontError, look.own, onOwnText, onText, onChooseFont, { overlay = Overlay.LINES }, { overlay = Overlay.ZONES }, brightness, Modifier.align(Alignment.BottomCenter))
         }
         lightFilter(text.warmth, brightness.level)?.let { LightFilter(it, Modifier.matchParentSize()) }
         // Far enough from the edge that the finger does not cover it, and above the filter: it shows the way back from the dark.

@@ -17,6 +17,9 @@ import io.github.granuch.tomesmith.data.OwnCovers
 import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.PageTheme
 import io.github.granuch.tomesmith.settings.SettingsStore
+import io.github.granuch.tomesmith.settings.TapAction
+import io.github.granuch.tomesmith.settings.TapLayout
+import io.github.granuch.tomesmith.settings.TapZones
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
 import java.io.File
@@ -144,6 +147,18 @@ class LibraryUpdaterTest {
         settings.import(JSONObject().put("theme", "DARK").put("size", 20).put("font", "COMIC"))
         assertEquals(AppTheme.DARK, settings.theme.first())
         assertEquals(TextSettings(size = 20, margin = 8, theme = PageTheme.PAPER, justify = false), settings.text.first())
+    }
+
+    @Test fun theTapZonesReturnFromABackup() = runBlocking {
+        val changed = TapZones(TapLayout.OWN).with(8, TapAction.BACK)
+        settings.updateTapZones { changed }
+        val saved = settings.export()
+        settings.updateTapZones { TapZones() }
+        // An older backup does not know them, so they stay.
+        settings.import(JSONObject().put("theme", "DARK"))
+        assertEquals(TapZones(), settings.tapZones.first())
+        settings.import(saved)
+        assertEquals(changed, settings.tapZones.first())
     }
 
     @Test fun everyTextSettingReturnsFromABackup() = runBlocking {

@@ -81,6 +81,7 @@ fun TextPanel(
     onChange: ((TextSettings) -> TextSettings) -> Unit,
     onChooseFont: () -> Unit,
     onLines: () -> Unit,
+    onZones: () -> Unit,
     brightness: BrightnessControl,
     modifier: Modifier = Modifier,
 ) {
@@ -141,6 +142,7 @@ fun TextPanel(
                     onChange { it.copy(rotation = if (!on) PageRotation.PHONE else if (sideways) PageRotation.SIDEWAYS else PageRotation.UPRIGHT) }
                 }
                 OpenRow(R.string.lines, onLines)
+                OpenRow(R.string.zones, onZones)
                 Stepper(R.string.text_warmth, text.warmth.toString(), text.warmth, TextSettings.WARMTHS) { step -> onChange { it.copy(warmth = it.warmth + step) } }
                 Toggle(R.string.brightness_phone, brightness.level == null, brightness::followPhone)
                 Text(

@@ -25,6 +25,8 @@ import io.github.granuch.tomesmith.book.UsualMargins
 import io.github.granuch.tomesmith.book.ink
 import io.github.granuch.tomesmith.book.linkAt
 import io.github.granuch.tomesmith.book.usualMargins
+import io.github.granuch.tomesmith.settings.TapAction
+import io.github.granuch.tomesmith.settings.TapZones
 import io.github.granuch.tomesmith.ui.quoteInk
 import java.io.IOException
 import kotlin.math.abs
@@ -47,6 +49,12 @@ import kotlinx.coroutines.withContext
 abstract class FixedView(context: Context) : View(context), Pager {
     var onPage: (page: Page, turned: Boolean) -> Unit = { _, _ -> }
     var onCenterTap: () -> Unit = {}
+
+    /** What a tap on every part of the page does. Left and right change places when the next page is on the left. */
+    var zones: TapZones = TapZones()
+
+    /** Called with everything a tap asks for that is neither turning the page nor the menu. */
+    var onAction: (TapAction) -> Unit = {}
 
     /** The same as in [BookView]. */
     var onTap: () -> Boolean = { false }
@@ -542,7 +550,7 @@ abstract class FixedView(context: Context) : View(context), Pager {
         },
     ).apply { isQuickScaleEnabled = false }
 
-    private fun isCenter(x: Float) = x in width * 0.3f..width * 0.7f
+    private fun targetAt(tap: MotionEvent) = zones.at(tap.x, tap.y, width, height, mirrored = look?.rightToLeft == true)
 
     /** On which side of the screen the next page is: 1 is the right one. */
     protected val nextSide get() = if (look?.rightToLeft == true) -1 else 1
@@ -552,16 +560,16 @@ abstract class FixedView(context: Context) : View(context), Pager {
         object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
 
-            // At the edges a tap turns at once. Only in the middle it may become a double tap.
+            // Where a tap turns, it does so at once. Everywhere else it may become a double tap.
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 if (dismissing) return true.also { clearSelection() }
                 if (stopped) return true
-                if (!isCenter(e.x) && !onTap()) linkAt(e.x, e.y)?.let(onLink) ?: turn(if (e.x < width / 2) -nextSide else nextSide)
+                if (!targetAt(e).waits && !onTap()) carryOut(e)
                 return true
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (!dismissing && !stopped && isCenter(e.x) && !onTap()) linkAt(e.x, e.y)?.let(onLink) ?: quoteAt(e.x, e.y)?.let(onQuote) ?: performClick()
+                if (!dismissing && !stopped && targetAt(e).waits && !onTap()) carryOut(e)
                 return true
             }
 
@@ -571,13 +579,26 @@ abstract class FixedView(context: Context) : View(context), Pager {
             // right after a tap. Only a finger that is lifted without having moved has tapped.
             override fun onDoubleTapEvent(e: MotionEvent): Boolean {
                 if (e.actionMasked != MotionEvent.ACTION_UP || decided) return true
-                if (!isCenter(e.x)) return onSingleTapUp(e)
+                if (!targetAt(e).waits) return onSingleTapUp(e)
                 toggleZoom(e.x, e.y)
                 rest()
                 return true
             }
         },
     )
+
+    private fun carryOut(tap: MotionEvent) {
+        val target = targetAt(tap)
+        val link = linkAt(tap.x, tap.y)
+        val quote = if (link == null && target.opensQuotes) quoteAt(tap.x, tap.y) else null
+        when {
+            link != null -> onLink(link)
+            quote != null -> onQuote(quote)
+            target.action.step != null -> turn(target.action.step)
+            target.action == TapAction.MENU -> performClick()
+            else -> onAction(target.action)
+        }
+    }
 
     override fun performClick(): Boolean {
         super.performClick()
