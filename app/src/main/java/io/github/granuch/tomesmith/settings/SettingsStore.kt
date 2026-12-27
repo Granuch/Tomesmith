@@ -38,6 +38,13 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     val text: Flow<TextSettings> = store.data.map(::readText).distinctUntilChanged()
 
+    /** The lines above and below the page, for all books. */
+    val lines: Flow<PageLines> = store.data.map { PageLines.decode(it[PAGE_LINES]) }.distinctUntilChanged()
+
+    suspend fun updateLines(change: (PageLines) -> PageLines) {
+        store.edit { it[PAGE_LINES] = change(PageLines.decode(it[PAGE_LINES])).encode() }
+    }
+
     /** A level of `BrightnessControl` while reading, or null for the brightness of the phone. It belongs to this screen, so it is not in a backup. */
     val brightness: Flow<Float?> = store.data.map { it[BRIGHTNESS] }.distinctUntilChanged()
 
@@ -244,6 +251,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .put("scrollPages", text.scrollPages)
             .put("warmth", text.warmth)
             .put("rotation", text.rotation.name)
+            .put("pageLines", lines.first().encode())
             .put("keepWords", keepWords.first())
             .put("checkUpdates", checkUpdates.first())
     }
@@ -253,6 +261,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         AppTheme.entries.find { it.name == saved.optString("theme") }?.let { setTheme(it) }
         if (saved.has("keepWords")) setKeepWords(saved.getBoolean("keepWords"))
         if (saved.has("checkUpdates")) setCheckUpdates(saved.getBoolean("checkUpdates"))
+        if (saved.has("pageLines")) updateLines { PageLines.decode(saved.getString("pageLines")) }
         updateLibrary { now ->
             LibraryView(
                 group = LibraryGroup.entries.find { it.name == saved.optString("libraryGroup") } ?: now.group,
@@ -323,6 +332,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val CROP_MARGINS = booleanPreferencesKey("cropMargins")
         private val SCROLL_PAGES = booleanPreferencesKey("scrollPages")
         private val WARMTH = intPreferencesKey("warmth")
+        private val PAGE_LINES = stringPreferencesKey("pageLines")
         private val ROTATION = stringPreferencesKey("rotation")
         private val ANIMATION = booleanPreferencesKey("animation")
 

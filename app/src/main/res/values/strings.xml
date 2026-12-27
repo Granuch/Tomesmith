@@ -490,6 +490,38 @@
     <string name="text_scroll_pages">Scroll instead of turning pages</string>
     <string name="text_animation">Slide pages</string>
     <string name="text_volume_keys">Turn pages with the volume keys</string>
+    <!-- The lines above and below the page of a book. -->
+    <string name="lines">Lines on the page</string>
+    <string name="lines_top_left">Top left</string>
+    <string name="lines_top_right">Top right</string>
+    <string name="lines_bottom_left">Bottom left</string>
+    <string name="lines_bottom_middle">Bottom, in the middle</string>
+    <string name="lines_bottom_right">Bottom right</string>
+    <string name="lines_hint">Tap another place to change it. Up to two things fit into one.</string>
+    <string name="lines_bar">Bar of chapters</string>
+    <string name="lines_reset">As it was at the beginning</string>
+    <string name="line_clock">Clock</string>
+    <string name="line_battery">Battery</string>
+    <string name="line_book_title">Title of the book</string>
+    <string name="line_chapter_title">Title of the chapter</string>
+    <string name="line_chapter">Number of the chapter</string>
+    <string name="line_page">Page</string>
+    <string name="line_pages_left">Pages left in the chapter</string>
+    <string name="line_percent">Percent</string>
+    <string name="line_time_chapter">Time left in the chapter</string>
+    <string name="line_time_book">Time left in the book</string>
+    <string name="line_read_today">Read today</string>
+    <!-- On the page of a book, so they have to be short. -->
+    <string name="read_today">%1$s today</string>
+    <string name="chapter_last_page">Chapter ends here</string>
+    <plurals name="pages_to_chapter_end">
+        <item quantity="one">%1$d page to chapter end</item>
+        <item quantity="other">%1$d pages to chapter end</item>
+    </plurals>
+    <plurals name="pages_to_chapter_end_guessed">
+        <item quantity="one">~%1$d page to chapter end</item>
+        <item quantity="other">~%1$d pages to chapter end</item>
+    </plurals>
     <!-- For screen readers, for example "Size: less". -->
     <string name="less">%1$s: less</string>
     <string name="more">%1$s: more</string>

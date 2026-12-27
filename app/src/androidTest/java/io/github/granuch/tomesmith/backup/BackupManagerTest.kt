@@ -26,6 +26,9 @@ import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.BookOrder
 import io.github.granuch.tomesmith.settings.LibraryGroup
 import io.github.granuch.tomesmith.settings.LibraryView
+import io.github.granuch.tomesmith.settings.LineItem
+import io.github.granuch.tomesmith.settings.LinePlace
+import io.github.granuch.tomesmith.settings.PageLines
 import io.github.granuch.tomesmith.settings.PageRotation
 import io.github.granuch.tomesmith.settings.SettingsStore
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -140,6 +143,7 @@ class BackupManagerTest {
         settings.setTheme(AppTheme.DARK)
         settings.updateText { it.copy(size = 27, paragraphGap = 40, indent = 50, thickness = 2, letterSpacing = 3, warmth = 4, rotation = PageRotation.SIDEWAYS) }
         settings.updateLibrary { LibraryView(LibraryGroup.SERIES, BookOrder.TITLE, list = true) }
+        settings.updateLines { it.toggled(LinePlace.BOTTOM_LEFT, LineItem.READ_TODAY).copy(chapterBar = false) }
         work { chooseFolder("folder") }
         assertEquals(BackupState.IDLE, manager.state.value)
         assertEquals(time, settings.lastBackupAt.first())
@@ -149,6 +153,7 @@ class BackupManagerTest {
         settings.setTheme(AppTheme.LIGHT)
         settings.updateText { it.copy(size = 15) }
         settings.updateLibrary { LibraryView() }
+        settings.updateLines { PageLines() }
         val prepared = prepareNewest()
         assertEquals(1, prepared.info.summary.books)
         assertEquals(30 * 60_000L, prepared.info.summary.readMs)
@@ -159,6 +164,8 @@ class BackupManagerTest {
         assertEquals(AppTheme.DARK, settings.theme.first())
         assertEquals(TextSettings(size = 27, paragraphGap = 40, indent = 50, thickness = 2, letterSpacing = 3, warmth = 4, rotation = PageRotation.SIDEWAYS), settings.text.first())
         assertEquals(LibraryView(LibraryGroup.SERIES, BookOrder.TITLE, list = true), settings.library.first())
+        assertEquals(listOf(LineItem.PAGE, LineItem.READ_TODAY), settings.lines.first().at(LinePlace.BOTTOM_LEFT))
+        assertEquals(false, settings.lines.first().chapterBar)
         val restored = AppDatabase.open(context, pending.path)
         assertEquals(30 * 60_000L, restored.reading().summary().readMs)
         val book = restored.library().bookByHash("a")!!
@@ -222,7 +229,9 @@ class BackupManagerTest {
     /** Versions 0.10.0 to 0.10.2 had the sixteenth version of the database. */
     @Test fun aBackupFromBeforeTheRatingsKeepsItsQuotes() = runBlocking {
         settings.setKeepWords(false)
+        settings.updateLines { it.copy(chapterBar = false) }
         restoreOld(16) { restored ->
+            assertEquals("Nor does it know these lines", false, settings.lines.first().chapterBar)
             assertEquals("What the old backup does not know stays as it is", false, settings.keepWords.first())
             assertEquals(listOf(QuoteColor.GREEN to "Чья она?", QuoteColor.BLUE to null), restored.notes().quotes(7).first().map { it.color to it.note })
             restored.notes().rate(7, 7, 1)

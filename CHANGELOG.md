@@ -2,6 +2,14 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.2] - 2026-12-27
+
+You decide what stands above and below the page.
+
+### Lines on the page
+- You decide what stands above and below the page: clock, battery, title of the book or of the chapter, page, percent, the pages or the time left, what you have read today, or nothing at all. Open the settings of the text in a book and choose “Lines on the page”. Until you change something, everything looks as before.
+- An empty line leaves its room to the text, and the bar of chapters can be switched off.
+
 ## [0.11.1] - 2026-12-27
 
 Dictionaries of your own: hold a finger on a word, and its meaning is there, without internet and without another app.
