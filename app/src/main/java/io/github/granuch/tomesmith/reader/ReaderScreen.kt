@@ -548,12 +548,20 @@ private fun OpenedBook(
                 LookUpPanel(
                     words = selected,
                     last = notes.lookUpApp,
+                    look = { actions.look(it, state.book.content.language) },
                     onUsed = { app ->
                         actions.usedToLookUp(app)
                         if (found != null && notes.keepWords) actions.keepWord(selectedPlace, found)
                     },
                     onClose = { overlay = Overlay.NONE },
-                    below = if (found == null) null else ({ KeepWordSwitch(found.word, notes.keepWords, actions::setKeepWords) }),
+                    onFound = { entry -> if (found != null && notes.keepWords) actions.keepWord(selectedPlace, found, entry) },
+                    below = if (found == null) null else ({ entry ->
+                        KeepWordSwitch(entry?.word ?: found.word, entry?.short != null, notes.keepWords) { on ->
+                            actions.setKeepWords(on)
+                            // With a dictionary of its own the word was kept as soon as it was found.
+                            if (entry != null) if (on) actions.keepWord(selectedPlace, found, entry) else actions.dropWord(selectedPlace)
+                        }
+                    }),
                 )
             }
             Overlay.NOTE -> NotePanel(

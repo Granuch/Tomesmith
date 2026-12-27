@@ -11,6 +11,9 @@ import io.github.granuch.tomesmith.data.NotesDao
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.data.WordEntity
+import io.github.granuch.tomesmith.dictionary.DictionaryAnswer
+import io.github.granuch.tomesmith.dictionary.DictionaryStore
+import io.github.granuch.tomesmith.dictionary.FoundEntry
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.File
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,8 +63,14 @@ interface NoteActions {
 
     fun setKeepWords(on: Boolean)
 
-    /** Puts a word that is looked up into the user's own list, once for every book. */
-    fun keepWord(place: QuotePlace, found: FoundWord)
+    /** Puts a word that is looked up into the user's own list, once for every book. [entry] is what a dictionary knows about it. */
+    fun keepWord(place: QuotePlace, found: FoundWord, entry: FoundEntry? = null)
+
+    /** Takes the word at this place away again, if [keepWord] has just added it. */
+    fun dropWord(place: QuotePlace)
+
+    /** What the user's own dictionaries say. Null when there are none. */
+    suspend fun look(words: String, language: String?): DictionaryAnswer?
 
     /** What the user thinks of the whole book. Null takes the rating away. */
     fun rate(rating: Int?)
@@ -70,7 +79,14 @@ interface NoteActions {
     fun review(words: String)
 }
 
-class NotesViewModel(private val bookId: Long, private val notes: NotesDao, library: LibraryDao, private val settings: SettingsStore, coverFile: (String) -> File) : ViewModel(), NoteActions {
+class NotesViewModel(
+    private val bookId: Long,
+    private val notes: NotesDao,
+    library: LibraryDao,
+    private val settings: SettingsStore,
+    private val dictionaries: DictionaryStore,
+    coverFile: (String) -> File,
+) : ViewModel(), NoteActions {
     val state: StateFlow<BookNotes> = combine(notes.bookmarks(bookId), notes.quotes(bookId), library.shownBook(bookId), settings.lookUpApp, notes.review(bookId)) { bookmarks, quotes, book, app, review ->
         BookNotes(bookmarks, quotes, book?.authors, app, bookId, book?.coverFile?.let(coverFile), review)
     }.combine(settings.keepWords) { notes, keep -> notes.copy(keepWords = keep) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookNotes())
@@ -119,13 +135,25 @@ class NotesViewModel(private val bookId: Long, private val notes: NotesDao, libr
         viewModelScope.launch { settings.setKeepWords(on) }
     }
 
-    override fun keepWord(place: QuotePlace, found: FoundWord) {
+    /** The word that was added last, and where. */
+    private var kept: Pair<QuotePlace, Long>? = null
+
+    override fun keepWord(place: QuotePlace, found: FoundWord, entry: FoundEntry?) {
         val word = WordEntity(
-            bookId = bookId, word = found.word, meaning = null, sentence = found.sentence, foundAt = found.at, foundLength = found.word.length,
+            bookId = bookId, word = entry?.word ?: found.word, meaning = entry?.short, sentence = found.sentence, foundAt = found.at, foundLength = found.word.length,
             startOffset = place.start, endOffset = place.end, startLetter = place.letters?.start, endLetter = place.letters?.end, createdAt = System.currentTimeMillis(),
         )
-        viewModelScope.launch { notes.keep(word) }
+        viewModelScope.launch { kept = notes.keep(word)?.let { place to it } }
     }
+
+    override fun dropWord(place: QuotePlace) {
+        viewModelScope.launch {
+            kept?.takeIf { it.first == place }?.let { notes.removeWord(it.second) }
+            kept = null
+        }
+    }
+
+    override suspend fun look(words: String, language: String?): DictionaryAnswer? = dictionaries.look(words, language)
 
     override fun rate(rating: Int?) {
         viewModelScope.launch { notes.rate(bookId, rating, System.currentTimeMillis()) }
