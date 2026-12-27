@@ -14,7 +14,7 @@ data class StyledPiece(val start: Int, val end: Int, val style: MeaningStyle)
 class Meaning(val text: String, val styles: List<StyledPiece>) {
     /** The beginning without sounds and grammar, as one line for the user's own list of words. Null when nothing is left. */
     val short: String? by lazy {
-        val lines = text.lines().map { NUMBER.replace(it.trim(), "") }.filter { it.isNotEmpty() && !SOUND.matches(it) && it.lowercase().trimEnd('.') !in GRAMMAR }
+        val lines = text.lines().map { NUMBER.replace(it.trim(), "") }.filter { it.isNotEmpty() && !SOUND.matches(it) && grammarOf(it) == null }
         val words = StringBuilder()
         for (line in lines) {
             if (words.isNotEmpty() && words.length + line.length > SHORT) break
@@ -28,16 +28,24 @@ class Meaning(val text: String, val styles: List<StyledPiece>) {
         }
     }
 
+    /** The first part of speech that is named, in its long form, as "verb". Null when there is none. */
+    val grammar: String? by lazy { text.lineSequence().firstNotNullOfOrNull { grammarOf(it.trim()) }?.let { LONG_GRAMMAR[it] ?: it } }
+
+    private fun grammarOf(line: String): String? = line.lowercase().trimEnd('.').takeIf { it in GRAMMAR }
+
     private companion object {
         const val SHORT = 160
-        val NUMBER = Regex("^\\d{1,3}[.)] ?")
+        val NUMBER = Regex("^(?:\\d{1,3}[.)]|$BULLET) ?")
         val SOUND = Regex("[/\\[(].*[/\\])]")
         val GRAMMAR = setOf(
             "noun", "proper noun", "name", "verb", "adjective", "adverb", "pronoun", "preposition", "conjunction", "interjection", "numeral", "number", "particle", "phrase", "proverb",
             "determiner", "article", "abbreviation", "prefix", "suffix", "n", "v", "adj", "adv",
         )
+        val LONG_GRAMMAR = mapOf("n" to "noun", "v" to "verb", "adj" to "adjective", "adv" to "adverb")
     }
 }
+
+private const val BULLET = '\u2022'
 
 /** More than anybody would read in a panel, and a meaning of several megabytes must not stop the phone. */
 private const val LONGEST_MEANING = 30_000
@@ -130,23 +138,30 @@ private class MeaningWriter {
 
     private fun list(node: Element, keepLines: Boolean) {
         val items = node.children().filter { it.normalName() == "li" }
+        val level = node.parents().count { it.normalName() == "li" }
         line()
-        // Several words for one sense, as FreeDict has them, fit into one line.
-        if (node.parents().any { it.normalName() == "li" } && items.all { it.selectFirst("ol, ul, br") == null && it.text().length <= SHORT_ITEM }) {
+        // Several words for one sense, as FreeDict has them, fit into one line. When a word has only this one sense, no list is around them.
+        if ((level > 0 || areWordsOfOneSense(node, items)) && items.all { it.selectFirst("ol, ul, br") == null && it.text().length <= SHORT_ITEM }) {
             text.append(items.map { it.text() }.filter { it.isNotEmpty() }.joinToString(", "))
             return line()
         }
-        val numbered = node.normalName() == "ol" && items.size > 1
+        val marked = items.size > 1 && (level > 0 || node.normalName() == "ol")
         items.forEachIndexed { i, item ->
             line()
-            if (numbered) {
-                text.append(i + 1).append(". ")
+            if (marked) {
+                // A second row of numbers would look like the next senses.
+                if (level > 0) text.append("\u2003".repeat(level)).append(BULLET) else text.append(i + 1).append('.')
+                text.append(' ')
                 afterNumber = text.length
             }
             all(item, keepLines)
         }
         line()
     }
+
+    /** FreeDict puts the words of the other language into a list, and what they mean into the element after it. */
+    private fun areWordsOfOneSense(node: Element, items: List<Element>): Boolean =
+        node.nextElementSibling()?.normalName() in EXPLANATIONS && items.all { it.childrenSize() == 1 && it.child(0).normalName() == "div" }
 
     fun finish(): Meaning {
         while (text.isNotEmpty() && text.last().isWhitespace()) text.setLength(text.length - 1)
@@ -155,6 +170,7 @@ private class MeaningWriter {
 
     private companion object {
         const val SHORT_ITEM = 40
+        val EXPLANATIONS = setOf("div", "ol")
         val FAINT_COLORS = setOf("gray", "grey", "darkgray", "silver")
         val LINES = setOf("p", "div", "li", "dd", "dt", "blockquote", "h1", "h2", "h3", "h4", "table", "def", "ar", "hr")
     }

@@ -56,6 +56,7 @@ import io.github.granuch.tomesmith.dictionary.DictionaryAnswer
 import io.github.granuch.tomesmith.dictionary.FoundEntry
 import io.github.granuch.tomesmith.dictionary.Meaning
 import io.github.granuch.tomesmith.dictionary.MeaningStyle
+import io.github.granuch.tomesmith.ui.isLow
 import io.github.granuch.tomesmith.dictionary.wordKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -112,6 +113,11 @@ internal fun LookUpPanel(
     val latestOnFound by rememberUpdatedState(onFound)
     LaunchedEffect(now) { found.firstOrNull()?.let { latestOnFound(it) } }
     if (otherApps || now != null && now.answer == null) return AppsPanel(asked, last, onUsed, onClose, below?.let { { it(null) } })
+    val low = isLow()
+    val end: @Composable () -> Unit = {
+        if (found.isNotEmpty()) below?.invoke(found.first()) else HorizontalDivider()
+        TextButton({ otherApps = true }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { Text(stringResource(R.string.look_up_other)) }
+    }
     BottomPanel(stringResource(R.string.look_up), onClose) {
         // The words themselves are there at once. The rest comes so quickly that a sign for waiting would only flicker.
         if (found.isEmpty()) WordTitle(asked, null)
@@ -140,11 +146,10 @@ internal fun LookUpPanel(
                     Box(Modifier.fillMaxWidth().clickable(role = Role.Button) { asked = word }.heightIn(min = 48.dp).padding(horizontal = 24.dp), Alignment.CenterStart) { Text(word) }
                 }
             }
+            // Sideways it would leave no room for the meaning.
+            if (low && now != null) item { Column { end() } }
         }
-        if (now != null) {
-            if (found.isNotEmpty()) below?.invoke(found.first()) else HorizontalDivider()
-            TextButton({ otherApps = true }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { Text(stringResource(R.string.look_up_other)) }
-        }
+        if (!low && now != null) end()
     }
 }
 
@@ -179,6 +184,7 @@ private fun styled(meaning: Meaning): AnnotatedString {
 @Composable
 private fun AppsPanel(words: String, last: String?, onUsed: (String) -> Unit, onClose: () -> Unit, below: (@Composable () -> Unit)?) {
     val context = LocalContext.current
+    val low = isLow()
     val apps by produceState<List<LookUpApp>?>(null, words) { value = withContext(Dispatchers.Default) { lookUpApps(context, words, last) } }
     BottomPanel(stringResource(R.string.look_up_in), onClose) {
         Text(stringResource(R.string.look_up_in), Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall)
@@ -208,9 +214,10 @@ private fun AppsPanel(words: String, last: String?, onUsed: (String) -> Unit, on
                     Text(app.name)
                 }
             }
+            if (low && apps?.isNotEmpty() == true && below != null) item { Column { below() } }
         }
         // Without an app nothing can be looked up, and so nothing is kept.
-        if (apps?.isNotEmpty() == true) below?.invoke()
+        if (!low && apps?.isNotEmpty() == true) below?.invoke()
     }
 }
 

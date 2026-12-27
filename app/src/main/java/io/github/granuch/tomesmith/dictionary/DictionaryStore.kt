@@ -329,15 +329,21 @@ class DictionaryStore(
         // A dictionary that knows the forms of words helps all the others.
         val bases = LinkedHashSet<String>()
         dictionaries.forEach { one -> hits(one, key, itself = false).mapTo(bases) { wordKey(it.word) } }
-        if (mayBeEnglish(key, language)) {
+        val english = mayBeEnglish(key, language)
+        if (english) {
             val guesses = englishBases(key)
             // "evening" has nothing to do with "even", so guesses count only when the word itself is unknown, except for "saw" and "better".
             bases += if (exact.isEmpty()) guesses else guesses.filter { isIrregular(key, it) }
         }
         bases -= key
         val based = bases.flatMap { base -> dictionaries.flatMap { hits(it, base, itself = true) } }
-        val found = (exact + based).groupBy { it.word }.map { (word, hits) -> FoundEntry(word, hits.map { it.dictionary.name to meaning(it) }.filter { it.second.text.isNotEmpty() }) }
-            .filter { it.entries.isNotEmpty() }.take(MOST_FOUND)
+        val found = (exact + based).groupBy { it.word }.map { (word, hits) ->
+            val part = if (english && wordKey(word) != key) partOfSpeech(key, wordKey(word)) else null
+            // The order of the dictionaries stays, and in each of them the part of speech that is meant comes first.
+            val entries = hits.map { it.dictionary to meaning(it) }.filter { it.second.text.isNotEmpty() }
+                .sortedWith(compareBy({ dictionaries.indexOf(it.first) }, { part != null && it.second.grammar != part }))
+            FoundEntry(word, entries.map { it.first.name to it.second })
+        }.filter { it.entries.isNotEmpty() }.take(MOST_FOUND)
         return DictionaryAnswer(words, found, if (found.isEmpty()) similar(key, dictionaries) else emptyList())
     }
 

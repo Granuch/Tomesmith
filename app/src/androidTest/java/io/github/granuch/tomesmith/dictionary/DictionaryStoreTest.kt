@@ -111,6 +111,20 @@ class DictionaryStoreTest {
     }
 
     @Test
+    fun thePartOfSpeechThatIsMeantComesFirst() {
+        val run = listOf("run" to "<i>noun</i><br>бег", "run" to "<i>verb</i><br>бежать", "run" to "<i>noun</i><br>пробег")
+        assertNull(add(chosen(zip(files("One", run)))))
+        assertNull(add(chosen(zip(files("Two", run.take(2))))))
+        val verbFirst = listOf("One: verb\nбежать", "One: noun\nбег", "One: noun\nпробег", "Two: verb\nбежать", "Two: noun\nбег")
+        assertEquals("The order of the dictionaries stays", listOf("run" to verbFirst), found("ran"))
+        assertEquals("бежать", look("ran")!!.found.single().short)
+        val asItIs = listOf("One: noun\nбег", "One: verb\nбежать", "One: noun\nпробег", "Two: noun\nбег", "Two: verb\nбежать")
+        assertEquals(listOf("run" to asItIs), found("run"))
+        assertEquals("Both are possible", listOf("run" to asItIs), found("runs"))
+        assertEquals("Not English", null, look("ran", "fr")?.found?.firstOrNull())
+    }
+
+    @Test
     fun theFormsOfOneDictionaryHelpTheOthers() {
         assertNull(add(chosen(zip(russian))))
         assertNull(add(chosen(zip(files("Explanatory", listOf("бричка" to "лёгкая повозка"))))))

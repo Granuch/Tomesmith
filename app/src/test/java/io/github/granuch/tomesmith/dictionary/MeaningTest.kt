@@ -26,6 +26,33 @@ class MeaningTest {
         assertEquals("лампа, лампочка; device producing light; светильник", lamp.short)
     }
 
+    private fun items(vararg words: String) = "<ol>${words.joinToString("") { "<li><div>$it</div></li>" }}</ol>"
+
+    private val noun = "<div><font class=\"grammar\" color=\"green\">noun</font></div>"
+
+    @Test
+    fun whatStandsInsideOfASenseIsNotNumberedLikeASense() {
+        val long = "one of the twelve divisions of an astrological chart"
+        val house = meaning('h', "<div>$noun<ol><li><div>дом</div>${items("human abode", long)}</li><li>${items("дом", "династия")}<div>familiar descendance</div></li></ol></div>")
+        assertEquals("noun\n1. дом\n\u2003\u2022 human abode\n\u2003\u2022 $long\n2. дом, династия\nfamiliar descendance", house.text)
+        assertEquals("дом; human abode; $long; дом, династия; familiar descendance", house.short)
+    }
+
+    @Test
+    fun theWordsOfAnOnlySenseAreNoSenses() {
+        val goose = meaning('h', "<div>$noun${items("гусь", "гусыня")}<div>a grazing waterfowl</div></div>")
+        assertEquals("noun\nгусь, гусыня\na grazing waterfowl", goose.text)
+        val mouse = meaning('h', "<div>$noun${items("мышь", "мышка")}${items("computing: input device", "shy person")}</div>")
+        assertEquals("noun\nмышь, мышка\n1. computing: input device\n2. shy person", mouse.text)
+    }
+
+    @Test
+    fun thePartOfSpeechIsKnown() {
+        assertEquals("noun", lamp.grammar)
+        assertEquals("verb", meaning('m', "[rʌn]\nv.\nбежать").grammar)
+        assertNull(meaning('m', "бежать").grammar)
+    }
+
     @Test
     fun aMeaningOfWiktionaryIsAList() {
         val text = meaning('h', "<i>noun</i><br><ol><li>house, building (a residential building)</li><li>home &amp; hearth</li></ol>")

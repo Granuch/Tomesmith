@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -119,6 +120,10 @@ fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, content: @Composable
         content()
     }
 }
+
+/** Whether there is little room from top to bottom, as on a phone that is held sideways. */
+@Composable
+fun isLow(): Boolean = LocalWindowInfo.current.containerDpSize.height < 480.dp
 
 /** A whole line that can be switched on and off. */
 @Composable
