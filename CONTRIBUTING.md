@@ -1,6 +1,6 @@
 # Helping with Tomesmith
 
-Tomesmith is made by one person in their free time. Help is welcome, and an answer may take a few days.
+Tomesmith is a small project with one maintainer. Help is welcome, and an answer may take a few days.
 
 ## Mistakes and ideas
 
