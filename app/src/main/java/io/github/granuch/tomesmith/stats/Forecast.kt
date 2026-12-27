@@ -4,6 +4,7 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.LengthUnit
 import io.github.granuch.tomesmith.book.unit
 import io.github.granuch.tomesmith.data.BookPace
+import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import java.time.LocalDate
 import kotlin.math.ceil
@@ -35,6 +36,10 @@ fun speedOf(bookId: Long, format: BookFormat, paces: List<BookPace>): Speed? {
     }
     return speed(same.filter { it.bookId == bookId }) ?: speed(same)
 }
+
+/** How long it takes to read a book that was begun to its end. Null when it is not being read or nobody can say. */
+fun timeLeft(book: LibraryBook, paces: List<BookPace>): Long? =
+    if (book.status != BookStatus.READING || book.length == null) null else speedOf(book.id, book.format, paces)?.timeFor(book.length - (book.charOffset ?: 0))
 
 /**
  * How many characters a word takes together with the space and the signs after it, on average. Only characters

@@ -57,6 +57,7 @@ import io.github.granuch.tomesmith.ui.SectionTitle
 import io.github.granuch.tomesmith.ui.Segments
 import io.github.granuch.tomesmith.ui.dateAndTime
 import io.github.granuch.tomesmith.ui.dateOf
+import io.github.granuch.tomesmith.ui.duration
 import java.io.File
 import java.time.LocalDate
 import java.util.Locale
@@ -114,6 +115,7 @@ fun BookScreen(
             SectionTitle(stringResource(R.string.book_status))
             Segments(BookStatus.entries.map { stringResource(it.label) }, book.status.ordinal, { onStatus(BookStatus.entries[it]) })
             if (book.status == BookStatus.FINISHED || details.finishes.isNotEmpty()) Finishes(details.finishes, onFinish, onRemoveFinish)
+            Reading(details)
             SectionTitle(stringResource(R.string.rating))
             RatingRow(details.review?.rating, onRate)
             details.review?.review?.let { Text(it, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyLarge) }
@@ -135,6 +137,14 @@ fun BookScreen(
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/** How long the book was read. Nothing is said about a book that was read somewhere else. */
+@Composable
+private fun Reading(details: BookDetails) {
+    val reading = details.reading ?: return
+    Text(pluralStringResource(if (reading.whole) R.plurals.reading_days else R.plurals.reading_days_here, reading.days, duration(reading.readMs), reading.days), Modifier.padding(top = 10.dp))
+    details.leftMs?.takeIf { it > 0 }?.let { Text(stringResource(R.string.left_in_book, duration(it)), color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 /** The days on which the book was finished. A tap changes one of them. */

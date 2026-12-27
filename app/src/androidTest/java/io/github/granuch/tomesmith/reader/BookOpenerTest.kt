@@ -40,6 +40,7 @@ import io.github.granuch.tomesmith.library.SeriesFinder
 import io.github.granuch.tomesmith.library.TransferPlan
 import io.github.granuch.tomesmith.library.withoutData
 import io.github.granuch.tomesmith.settings.SettingsStore
+import io.github.granuch.tomesmith.stats.BookReading
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -401,6 +403,27 @@ class BookOpenerTest {
         assertEquals("Reading on from there is reading", end, show(Page(end, content.length), turned = true))
         withContext(Dispatchers.Main) { model = open(visited = null) }
         assertEquals(end, show(Page(end - 1, content.length), turned = false))
+    }
+
+    @Test fun theEndKnowsTheTimeOfThePageThatIsStillOpen() = runBlocking {
+        val id = addBook()
+        val job = Job()
+        var time = 900_000L * 1_000
+        val recorder = ReadingRecorder(CoroutineScope(Dispatchers.Main + job), database.library(), database.reading(), { time }, { time })
+        val length = opener.open(id).also { it.close() }.content.length
+        withContext(Dispatchers.Main) {
+            val model = ReaderViewModel(id, opener, database.library(), database.reading(), recorder, {}, SavedStateHandle())
+            model.state.first { it is ReaderState.Ready }
+            recorder.resumed()
+            recorder.pageShown(id, Page(0, length / 2), 0, length, true)
+            time += 50_000
+            recorder.pageShown(id, Page(length / 2, length), length / 2, length, true)
+            time += 40_000
+            val reading = withTimeout(5_000) { model.end.first { it != null } }!!.reading
+            assertEquals(BookReading(90_000, 1, whole = true), reading)
+        }
+        job.children.toList().joinAll()
+        assertEquals("And it is written down only once", 90_000L, database.reading().bookTimes().first().single().readMs)
     }
 
     @Test fun readingTimeIsSavedOnceForAnInterruptedPage() = runBlocking {

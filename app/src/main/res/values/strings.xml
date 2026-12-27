@@ -65,6 +65,21 @@
     <!-- Above the next volume of a series; with the title of the book that was finished. -->
     <string name="next_after">The next volume after “%1$s”</string>
     <string name="end_title">The end of the book</string>
+    <!-- After the last page: "You read it in 7 h 34 min, on 6 days". -->
+    <plurals name="end_reading">
+        <item quantity="one">You read it in %1$s, on %2$d day</item>
+        <item quantity="other">You read it in %1$s, on %2$d days</item>
+    </plurals>
+    <!-- On the page of a book. -->
+    <plurals name="reading_days">
+        <item quantity="one">%1$s of reading, on %2$d day</item>
+        <item quantity="other">%1$s of reading, on %2$d days</item>
+    </plurals>
+    <!-- The same when a part of the book was read in another reader. -->
+    <plurals name="reading_days_here">
+        <item quantity="one">%1$s of reading in Tomesmith, on %2$d day</item>
+        <item quantity="other">%1$s of reading in Tomesmith, on %2$d days</item>
+    </plurals>
     <!-- Below the next volume, so it has to be clear which book is meant. -->
     <string name="end_favorite_add">Add the finished book to the favorites</string>
     <string name="end_favorite_remove">Remove the finished book from the favorites</string>

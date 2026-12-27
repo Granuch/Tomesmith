@@ -6,6 +6,7 @@ import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.ReadTime
 import io.github.granuch.tomesmith.data.SessionTime
+import io.github.granuch.tomesmith.data.VersionFacts
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Month
@@ -37,6 +38,21 @@ class YearInBooksTest {
         assertEquals("But not to the year", 32, minutes(year.readMs))
         assertEquals(3, year.readingDays)
         assertEquals("The year before is the first one", null, year.since)
+    }
+
+    @Test fun whatWasReadInAnOlderVersionBelongsToTheBook() {
+        fun version(id: Long, at: Long) = VersionFacts(id, BookFormat.FB2, "The Road", "Anna", null, "x", at)
+        val history = History(
+            listOf(read(1, "2026-12-22", 60), read(2, "2026-12-26", 30), read(3, "2026-12-26", 80)), books,
+            listOf(SessionTime(1, 1, "UTC", at("2026-12-22", 12), 60 * 60_000L)), finishes = listOf(finish(2, "2026-12-26")),
+            // The newest one was never opened, and the statistics know nothing of it.
+            versions = listOf(version(1, 0), version(2, 10), version(9, 20)),
+        )
+        val year = history.inBooks(2026, emptyMap(), emptyList())
+        assertEquals(listOf(2L to 90), year.books.map { it.book.id to minutes(it.readMs) })
+        assertEquals(2L to 90, year.most?.let { it.book.id to minutes(it.readMs) })
+        assertEquals("A session can still be found by its own number", 1L to 2L, year.longest?.let { it.id to it.book.id })
+        assertEquals("Nothing is lost or counted twice", 170, minutes(history.totalMs))
     }
 
     @Test fun aBookWithoutADayStandsAtTheEndOfItsYearAndNowhereElse() {
