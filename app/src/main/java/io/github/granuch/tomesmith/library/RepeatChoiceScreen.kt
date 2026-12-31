@@ -97,7 +97,7 @@ fun RepeatChoiceScreen(
                     SetRow(stringResource(one.title), about, waiting.count(one), one == set) { wanted = one }
                 }
             }
-            if (set == RepeatSet.FORGOTTEN || set == RepeatSet.ALL) Quiet(stringResource(R.string.repeat_early), Modifier.padding(start = 34.dp, top = 4.dp))
+            if (set == RepeatSet.FORGOTTEN || set == RepeatSet.ALL) Quiet(stringResource(R.string.repeat_early), Modifier.padding(start = 38.dp, top = 4.dp))
             SectionTitle(stringResource(R.string.repeat_order))
             Segments(listOf(stringResource(R.string.repeat_in_turn), stringResource(R.string.repeat_mixed)), if (state.repetition.mixed) 1 else 0, { onMixed(it == 1) })
             SectionTitle(stringResource(R.string.repeat_per_day))
