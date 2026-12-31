@@ -144,6 +144,7 @@ internal fun LookUpPanel(
     val translated: (@Composable () -> Unit)? = if (sentence != null && mark != null) ({ SentenceBlock(sentence, mark) }) else null
     if (otherApps || now != null && now.answer == null) return AppsPanel(asked, last, onUsed, onClose, translated, below?.let { { it(null) } })
     val low = isLow()
+    val sentenceAt = if (found.firstOrNull()?.inSentence != null) 1 else 0
     val end: @Composable () -> Unit = {
         if (found.isNotEmpty()) below?.invoke(found.first()) else HorizontalDivider()
         TextButton({ otherApps = true }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { Text(stringResource(R.string.look_up_other)) }
@@ -153,10 +154,12 @@ internal fun LookUpPanel(
         if (found.isEmpty()) WordTitle(asked, null)
         LazyColumn(Modifier.weight(1f, fill = false)) {
             itemsIndexed(found) { index, entry ->
-                // The sentence comes right after the first answer, before a long list of other meanings.
-                if (index == 1 && translated != null) translated()
+                // The sentence comes before the meanings of the word, because it shows which of them is meant. Only a phrase
+                // comes first: the translation often takes its words one by one.
+                if (index == 1 && sentenceAt == 1 && translated != null) translated()
                 val inText = entry.inText ?: asked.trim()
                 WordTitle(entry.word, inText.takeIf { wordKey(it) != wordKey(entry.word) })
+                if (index == 0 && sentenceAt == 0 && translated != null) translated()
                 entry.entries.forEachIndexed { i, (dictionary, meaning) ->
                     Column(Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 6.dp)) {
                         // A noun and a verb may have two meanings in one dictionary.
@@ -179,7 +182,7 @@ internal fun LookUpPanel(
                     Box(Modifier.fillMaxWidth().clickable(role = Role.Button) { asked = word }.heightIn(min = 48.dp).padding(horizontal = 24.dp), Alignment.CenterStart) { Text(word) }
                 }
             }
-            if (now != null && translated != null && found.size < 2) item { translated() }
+            if (now != null && translated != null && found.size <= sentenceAt) item { translated() }
             // Sideways it would leave no room for the meaning.
             if (low && now != null) item { Column { end() } }
         }
