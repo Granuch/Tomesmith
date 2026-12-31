@@ -23,6 +23,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -60,11 +61,82 @@ class RepetitionViewModelTest {
 
     private fun main(action: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(action)
 
-    private fun model(query: String = "") = RepetitionViewModel(query, library, notes, translator, scope, { now }, zone)
+    private fun model(query: String = "", set: RepeatSet = RepeatSet.TODAY, mixed: Boolean = false, perDay: Int? = null) = RepetitionViewModel(query, set, mixed, perDay, library, notes, translator, scope, { now }, zone)
 
     private suspend fun RepetitionViewModel.settled(): RepetitionState = withTimeout(10_000) { state.first { it.ready && it.translation != CardTranslation.Waiting || it.ready && it.card == null } }
 
     private suspend fun reviews() = notes.reviews().first().associateBy { it.wordId }
+
+    /** Waits until the database holds [expected], because answers are written after the next card is there. */
+    private suspend fun stored(expected: Set<WordReviewEntity>) = assertEquals(expected, withTimeoutOrNull(5_000) { notes.reviews().first { it.toSet() == expected } }?.toSet() ?: reviews().values.toSet())
+
+    @Test fun answersAreTakenBackOneAfterTheOther() = runBlocking {
+        val island = book("Treasure Island")
+        val (chest, parrot, whale) = Triple(word(island, "chest", 1), word(island, "parrot", 2), word(island, "whale", 3))
+        val known = WordReviewEntity(whale, now - 86_400_000, 4, 2500, 2, 0, now - 5 * 86_400_000L)
+        notes.setReview(known)
+        val model = model()
+        assertEquals(whale to false, model.settled().let { it.card!!.word.id to it.undoable })
+        main { model.answer(Recall.FORGOT) }
+        main { model.answer(Recall.KNOW) }
+        main { model.answer(Recall.HARD) }
+        assertEquals("The forgotten one is at the end", whale to 1, model.settled().let { it.card!!.word.id to it.left })
+        main { model.answer(Recall.KNOW) }
+        assertEquals(null to true, model.settled().let { it.card to it.undoable })
+        assertEquals(setOf(chest, parrot, whale), withTimeout(5_000) { notes.reviews().first { all -> all.size == 3 && all.none { it.reps == 0 } } }.mapTo(HashSet()) { it.wordId })
+
+        // From the end back to the beginning.
+        main { model.undo() }
+        assertEquals(listOf(whale, true, 3, 1), model.settled().let { listOf(it.card!!.word.id, it.shown, it.answered, it.left) })
+        main { model.undo() }
+        assertEquals(listOf(parrot, true, 2, 2), model.settled().let { listOf(it.card!!.word.id, it.shown, it.answered, it.left) })
+        main { model.undo() }
+        main { model.undo() }
+        assertEquals(listOf(whale, true, 0, 3, false), model.settled().let { listOf(it.card!!.word.id, it.shown, it.answered, it.left, it.undoable) })
+        stored(setOf(known))
+
+        // As if nothing had happened: the same words come in the same order, the forgotten one only once.
+        main { model.answer(Recall.KNOW) }
+        assertEquals(chest to 2, model.settled().let { it.card!!.word.id to it.left })
+        main { model.answer(Recall.KNOW) }
+        main { model.answer(Recall.KNOW) }
+        assertNull(model.settled().card)
+        assertEquals(10, withTimeout(5_000) { notes.reviews().first { it.size == 3 } }.single { it.wordId == whale }.intervalDays)
+    }
+
+    /** Many quick taps: what was answered last has to be in the database. */
+    @Test fun quickAnswersAreWrittenInTheirOrder() = runBlocking {
+        val island = book("Treasure Island")
+        val ids = (1L..20).map { word(island, "word$it", it) }
+        val model = model()
+        model.settled()
+        main { for (i in ids) { model.answer(Recall.FORGOT); model.undo(); model.answer(Recall.HARD); model.undo(); model.answer(Recall.KNOW) } }
+        val expected = ids.mapTo(HashSet()) { nextReview(it, null, Recall.KNOW, now, zone) }
+        stored(expected)
+        Thread.sleep(500)
+        assertEquals("Nothing comes late", expected, reviews().values.toSet())
+    }
+
+    @Test fun theSetAndTheNumberOfNewWordsAreKept() = runBlocking {
+        val island = book("Treasure Island")
+        val ids = (1L..12).map { word(island, "word$it", it) }
+        val later = WordReviewEntity(ids[0], now + 5 * 86_400_000L, 10, 2500, 3, 1, now)
+        notes.setReview(later)
+        assertEquals(3, model(perDay = 3).settled().left)
+        assertEquals(11, model(set = RepeatSet.NEW, perDay = 3).settled().left)
+        assertEquals(ids[0], model(set = RepeatSet.FORGOTTEN).settled().card!!.word.id)
+        assertEquals(12, model(set = RepeatSet.ALL, mixed = true).settled().left)
+        val early = model(set = RepeatSet.FORGOTTEN)
+        early.settled()
+        main { early.answer(Recall.KNOW) }
+        assertNull(early.settled().card)
+        main { early.undo() }
+        assertEquals("Also an answer that changed nothing is taken back", ids[0] to 0, early.settled().let { it.card!!.word.id to it.answered })
+        stored(setOf(later))
+        main { early.answer(Recall.FORGOT) }
+        assertEquals("Forgotten before its day: once more", ids[0], early.settled().card!!.word.id)
+        assertEquals(2, withTimeout(5_000) { notes.reviews().first { it.single().lapses == 2 } }.single().lapses)
+    }
 
     @Test fun theWordsOfTodayComeOneAfterTheOther() = runBlocking {
         val island = book("Treasure Island")

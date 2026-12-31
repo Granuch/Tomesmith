@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -55,7 +58,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.WordEntity
-import io.github.granuch.tomesmith.data.WordReviewEntity
 import io.github.granuch.tomesmith.dictionary.DictionaryAnswer
 import io.github.granuch.tomesmith.reader.LookUpPanel
 import io.github.granuch.tomesmith.ui.ActionButton
@@ -65,18 +67,20 @@ import io.github.granuch.tomesmith.ui.dateOf
 import io.github.granuch.tomesmith.ui.shareFile
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 /**
  * The words that were looked up, like a dictionary of one's own. [tabs] lead to the quotes. [onRepeat] repeats the
- * words of today among those that the search finds; [forAnki] makes a file of the words that are shown.
+ * words of today among those that the search finds, and [onChooseSet] lets the user choose others; [forAnki] makes a file of the words that are shown.
  */
 @Composable
 fun WordsScreen(
     state: WordsState,
     onChoose: (Long) -> Unit,
     onRepeat: (query: String) -> Unit,
+    onChooseSet: (query: String) -> Unit,
     forAnki: suspend (List<BookWord>) -> String,
     tabs: @Composable () -> Unit,
     contentPadding: PaddingValues,
@@ -95,7 +99,7 @@ fun WordsScreen(
             if (all.isNotEmpty()) AnkiButton(shown, forAnki)
         }
         tabs()
-        if (shown.isNotEmpty()) RepeatRow(shown, state.reviews) { onRepeat(wanted) }
+        if (shown.isNotEmpty()) RepeatRow(shown, state, onRepeat = { onRepeat(wanted) }, onChooseSet = { onChooseSet(wanted) })
         if (shown.isEmpty()) Text(stringResource(if (all.isEmpty()) R.string.no_words else R.string.search_nothing), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
             items(shown, key = { it.word.id }) { item -> WordRow(item) { onChoose(item.word.id) } }
@@ -103,23 +107,62 @@ fun WordsScreen(
     }
 }
 
-/** How many of the [shown] words come today, and a button to repeat them; or when the next ones come. */
+/** How many words wait in every set, and when the next ones come if there are none for today. */
+internal class WaitingWords(private val counts: Map<RepeatSet, Int>, val next: LocalDate?, val nextIsTomorrow: Boolean) {
+    fun count(set: RepeatSet): Int = counts.getValue(set)
+
+    val new: Int get() = count(RepeatSet.NEW)
+
+    val due: Int get() = count(RepeatSet.WAITING) - new
+
+    val newToday: Int get() = count(RepeatSet.TODAY) - due
+}
+
+/** Counts among [words], as the repetition itself chooses them. */
+internal fun waitingWords(words: List<BookWord>, state: WordsState, now: Long, zone: ZoneId): WaitingWords {
+    val perDay = state.repetition.newPerDay
+    val counts = RepeatSet.entries.associateWith { wordsToRepeat(it, words, state.reviews, perDay, now, zone).size }
+    val tomorrow = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1)
+    val known = words.mapNotNull { state.reviews[it.word.id]?.dueAt }.minOrNull()?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    // New words that do not come today any more come tomorrow, unless the user wants none.
+    val next = listOfNotNull(known, tomorrow.takeIf { counts.getValue(RepeatSet.NEW) > 0 && perDay != 0 }).minOrNull()
+    return WaitingWords(counts, next, next == tomorrow)
+}
+
+/** What today brings, for example "7 to repeat, 10 of 51 new words", or null when it brings nothing. */
 @Composable
-private fun RepeatRow(shown: List<BookWord>, reviews: Map<Long, WordReviewEntity>, onRepeat: () -> Unit) {
-    val zone = ZoneId.systemDefault()
+internal fun WaitingWords.today(): String? {
+    val old = if (due > 0) stringResource(R.string.words_due, due) else null
+    val fresh = if (newToday == 0) null else if (newToday == new) pluralStringResource(R.plurals.words_new, new, new) else stringResource(R.string.words_new_of, newToday, new)
+    return if (old != null && fresh != null) stringResource(R.string.title_and_value, old, fresh) else old ?: fresh
+}
+
+/** A button to repeat those of the [shown] words that come today, or when the next ones come; and the way to another choice. */
+@Composable
+private fun RepeatRow(shown: List<BookWord>, state: WordsState, onRepeat: () -> Unit, onChooseSet: () -> Unit) {
     // Once for the screen: a new day comes only with a new look at the list.
-    val now = remember(shown, reviews) { System.currentTimeMillis() }
-    val due = remember(shown, reviews, now) { shown.count { isDue(reviews[it.word.id], now, zone) } }
+    val waiting = remember(shown, state) { waitingWords(shown, state, System.currentTimeMillis(), ZoneId.systemDefault()) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
-        if (due > 0) {
-            ActionButton(stringResource(R.string.words_repeat, due), onRepeat)
-            Text(stringResource(R.string.words_repeat_about), color = muted, style = MaterialTheme.typography.bodySmall)
+    val today = waiting.count(RepeatSet.TODAY)
+    Column(Modifier.padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 12.dp)) {
+        if (today > 0) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                ActionButton(stringResource(R.string.words_repeat, today), onRepeat)
+                TextButton(onChooseSet, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.words_choose)) }
+            }
+            waiting.today()?.let { Text(it, Modifier.padding(top = 8.dp), color = muted, style = MaterialTheme.typography.bodySmall) }
         } else {
-            val next = shown.mapNotNull { reviews[it.word.id]?.dueAt }.minOrNull()
-            val text = next?.let { stringResource(R.string.words_next_due, dateOf(Instant.ofEpochMilli(it).atZone(zone).toLocalDate())) } ?: stringResource(R.string.words_nothing_due)
-            Text(text, color = muted)
+            Text(
+                when {
+                    waiting.next == null -> stringResource(R.string.words_nothing_due)
+                    waiting.nextIsTomorrow -> stringResource(R.string.words_next_tomorrow)
+                    else -> stringResource(R.string.words_next_due, dateOf(waiting.next))
+                },
+            )
         }
+        val hidden = waiting.new - waiting.newToday
+        if (hidden > 0 && waiting.newToday == 0) Text(pluralStringResource(R.plurals.words_new_waiting, hidden, hidden), Modifier.padding(top = 2.dp), color = muted, style = MaterialTheme.typography.bodySmall)
+        if (today == 0) Action(R.string.words_choose_set, onClick = onChooseSet)
     }
     HorizontalDivider()
 }

@@ -22,6 +22,7 @@ import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.ReadingSessionEntity
 import io.github.granuch.tomesmith.data.WordEntity
+import io.github.granuch.tomesmith.data.WordReviewEntity
 import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.BookOrder
 import io.github.granuch.tomesmith.settings.LibraryGroup
@@ -30,6 +31,7 @@ import io.github.granuch.tomesmith.settings.LineItem
 import io.github.granuch.tomesmith.settings.LinePlace
 import io.github.granuch.tomesmith.settings.PageLines
 import io.github.granuch.tomesmith.settings.PageRotation
+import io.github.granuch.tomesmith.settings.RepetitionSettings
 import io.github.granuch.tomesmith.settings.SettingsStore
 import io.github.granuch.tomesmith.settings.TextSettings
 import java.io.ByteArrayOutputStream
@@ -207,7 +209,10 @@ class BackupManagerTest {
         database.notes().review(id, "Перечитать летом", 2)
         val word = WordEntity(1, id, "бричка", "лёгкая повозка", "Он видел бричку.", 9, 6, 3, 9, null, null, 5)
         database.notes().keep(word)
+        val review = WordReviewEntity(1, 9_000, 4, 2350, 2, 1, 8_000, 7_000)
+        database.notes().setReview(review)
         settings.setKeepWords(false)
+        settings.updateRepetition { RepetitionSettings(newPerDay = null, mixed = true) }
         work { chooseFolder("folder") }
         database.library().removeCorrection(id)
         database.library().removeShelf(shelf)
@@ -215,6 +220,7 @@ class BackupManagerTest {
         database.notes().review(id, "", 4)
         database.notes().removeWord(1)
         settings.setKeepWords(true)
+        settings.updateRepetition { RepetitionSettings(newPerDay = 5, mixed = false) }
         manager.restore(prepareNewest())
         val restored = AppDatabase.open(context, pending.path)
         assertEquals("Исправлено", restored.library().title(id))
@@ -222,7 +228,9 @@ class BackupManagerTest {
         assertEquals("Дача", restored.library().shelves().first().single().name)
         assertEquals(9 to "Перечитать летом", restored.notes().review(id).first()?.let { it.rating to it.review })
         assertEquals(listOf(word), restored.notes().words().first())
+        assertEquals(listOf(review), restored.notes().reviews().first())
         assertEquals(false, settings.keepWords.first())
+        assertEquals("All new words of a day are a choice too", RepetitionSettings(newPerDay = null, mixed = true), settings.repetition.first())
         restored.close()
     }
 
@@ -230,9 +238,11 @@ class BackupManagerTest {
     @Test fun aBackupFromBeforeTheRatingsKeepsItsQuotes() = runBlocking {
         settings.setKeepWords(false)
         settings.updateLines { it.copy(chapterBar = false) }
+        settings.updateRepetition { RepetitionSettings(newPerDay = 20, mixed = true) }
         restoreOld(16) { restored ->
             assertEquals("Nor does it know these lines", false, settings.lines.first().chapterBar)
             assertEquals("What the old backup does not know stays as it is", false, settings.keepWords.first())
+            assertEquals(RepetitionSettings(newPerDay = 20, mixed = true), settings.repetition.first())
             assertEquals(listOf(QuoteColor.GREEN to "Чья она?", QuoteColor.BLUE to null), restored.notes().quotes(7).first().map { it.color to it.note })
             restored.notes().rate(7, 7, 1)
             assertEquals(7, restored.notes().review(7).first()?.rating)
