@@ -145,6 +145,10 @@ interface NotesDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun setReview(review: WordReviewEntity)
 
+    /** The word is new again. */
+    @Query("DELETE FROM word_review WHERE wordId = :wordId")
+    suspend fun removeReview(wordId: Long)
+
     @Query("DELETE FROM word WHERE id = :id")
     suspend fun removeWord(id: Long)
 

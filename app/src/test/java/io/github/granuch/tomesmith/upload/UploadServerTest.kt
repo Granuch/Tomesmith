@@ -3,10 +3,12 @@ package io.github.granuch.tomesmith.upload
 import java.io.InputStream
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -230,6 +232,26 @@ class UploadServerTest {
         server = start(idleMs = 300)
         assertTrue(ended.await(5, TimeUnit.SECONDS))
         assertTrue(try { signpost(); false } catch (e: java.io.IOException) { true })
+    }
+
+    /** Starting again closes the server and opens the next one at once. The address must not change by that. */
+    @Test fun aPortThatIsStillOccupiedForAMomentIsWaitedFor() {
+        val local = InetAddress.getByName("127.0.0.1") as Inet4Address
+        val old = ServerSocket(0, 1, local)
+        val port = old.localPort
+        val closing = thread { Thread.sleep(80); old.close() }
+        bind(local, listOf(port, 0), patienceMs = 5_000) { ServerSocket() }.use { assertEquals(port, it.localPort) }
+        closing.join()
+    }
+
+    @Test fun aPortThatStaysOccupiedIsLeftToTheOther() {
+        val local = InetAddress.getByName("127.0.0.1") as Inet4Address
+        ServerSocket(0, 1, local).use { other ->
+            val began = System.nanoTime()
+            bind(local, listOf(other.localPort, 0), patienceMs = 100) { ServerSocket() }.use { assertNotEquals(other.localPort, it.localPort) }
+            val took = (System.nanoTime() - began) / 1_000_000
+            assertTrue("Waited $took ms", took in 100..3_000)
+        }
     }
 
     @Test fun namesAreOnlyTitles() {

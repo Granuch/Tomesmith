@@ -9,6 +9,8 @@ import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
 import io.github.granuch.tomesmith.data.WordEntity
 import io.github.granuch.tomesmith.data.WordReviewEntity
+import io.github.granuch.tomesmith.settings.RepetitionSettings
+import io.github.granuch.tomesmith.settings.SettingsStore
 import io.github.granuch.tomesmith.translation.Translated
 import io.github.granuch.tomesmith.translation.TranslationException
 import io.github.granuch.tomesmith.translation.Translator
@@ -40,13 +42,21 @@ fun bookWords(library: LibraryDao, notes: NotesDao): Flow<List<BookWord>> = comb
     words.mapNotNull { word -> known[word.bookId]?.let { BookWord(word, it, it.id in ids) } }
 }
 
-/** The words, and how the repetition of each of them went until now, by the number of the word. */
-data class WordsState(val words: List<BookWord>, val reviews: Map<Long, WordReviewEntity>)
+/** The words, how the repetition of each of them went until now, by the number of the word, and how the user repeats. */
+data class WordsState(val words: List<BookWord>, val reviews: Map<Long, WordReviewEntity>, val repetition: RepetitionSettings)
 
-class WordsViewModel(library: LibraryDao, notes: NotesDao, private val translator: Translator) : ViewModel() {
+class WordsViewModel(library: LibraryDao, notes: NotesDao, private val translator: Translator, private val settings: SettingsStore) : ViewModel() {
     /** Null until the data has arrived. */
-    val state: StateFlow<WordsState?> = combine(bookWords(library, notes), notes.reviews()) { words, reviews -> WordsState(words, reviews.associateBy { it.wordId }) }
+    val state: StateFlow<WordsState?> = combine(bookWords(library, notes), notes.reviews(), settings.repetition) { words, reviews, repetition -> WordsState(words, reviews.associateBy { it.wordId }, repetition) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setNewPerDay(count: Int?) {
+        viewModelScope.launch { settings.updateRepetition { it.copy(newPerDay = count) } }
+    }
+
+    fun setMixed(mixed: Boolean) {
+        viewModelScope.launch { settings.updateRepetition { it.copy(mixed = mixed) } }
+    }
 
     /**
      * [words] as a file for Anki, with their sentences translated where there is a model. A sentence that cannot be

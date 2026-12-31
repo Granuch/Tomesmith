@@ -324,8 +324,8 @@ data class WordEntity(
 
 /**
  * When a [WordEntity] comes again in the repetition, and how it went until now. A word without one is new. [ease] is
- * in thousandths, as in Anki: 2500 makes the next pause two and a half times as long as the last one. A word that is
- * deleted takes this with it.
+ * in thousandths, as in Anki: 2500 makes the next pause two and a half times as long as the last one. [firstAt] is the
+ * time of the first answer, or null when that was before 0.12.2. A word that is deleted takes this with it.
  */
 @Entity(
     tableName = "word_review",
@@ -339,6 +339,7 @@ data class WordReviewEntity(
     val reps: Int,
     val lapses: Int,
     val reviewedAt: Long,
+    val firstAt: Long? = null,
 )
 
 /** A book with a star. */

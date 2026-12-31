@@ -17,6 +17,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,16 +36,17 @@ import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.ScreenHeader
 
-/** One word after the other: first its sentence, then, after a tap, its meaning and the sentence in the user's language. */
+/** One word after the other: first its sentence, then, after a tap, its meaning and the sentence in the user's language. [today] says whether these are the words of today. */
 @Composable
-fun RepetitionScreen(state: RepetitionState, onShow: () -> Unit, onAnswer: (Recall) -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
+fun RepetitionScreen(state: RepetitionState, today: Boolean, onShow: () -> Unit, onAnswer: (Recall) -> Unit, onUndo: () -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
     Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding(), bottom = contentPadding.calculateBottomPadding())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             MenuButton(R.drawable.ic_back, R.string.back, onBack)
-            ScreenHeader(stringResource(R.string.repeat), Modifier.padding(end = 20.dp), if (state.card != null) stringResource(R.string.repeat_left, state.left) else null)
+            ScreenHeader(stringResource(R.string.repeat), Modifier.weight(1f), if (state.card != null) stringResource(R.string.repeat_left, state.left) else null)
+            if (state.undoable) TextButton(onUndo, Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.repeat_undo)) }
         }
         if (!state.ready) return@Column
-        val card = state.card ?: return@Column Done(state.answered, onBack)
+        val card = state.card ?: return@Column Done(state.answered, today, onBack)
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), Arrangement.spacedBy(14.dp)) {
             Text(card.book.title, Modifier.padding(top = 12.dp), color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
@@ -82,9 +84,9 @@ fun RepetitionScreen(state: RepetitionState, onShow: () -> Unit, onAnswer: (Reca
 }
 
 @Composable
-private fun Done(answered: Int, onBack: () -> Unit) {
+private fun Done(answered: Int, today: Boolean, onBack: () -> Unit) {
     Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(if (answered == 0) R.string.repeat_nothing else R.string.repeat_done), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(if (!today) R.string.repeat_done_set else if (answered == 0) R.string.repeat_nothing else R.string.repeat_done), style = MaterialTheme.typography.titleMedium)
         if (answered > 0) Text(stringResource(R.string.repeat_done_count, answered), color = MaterialTheme.colorScheme.onSurfaceVariant)
         ActionButton(stringResource(R.string.back), onBack)
     }

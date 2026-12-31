@@ -432,7 +432,7 @@
     <string name="finished_books">Finished books</string>
     <!-- The page about a year; with the year, for example "2026 in books". -->
     <string name="year_title">%1$s in books</string>
-    <string name="year_about">Your shelf and the highlights</string>
+    <string name="year_about">Your books and the highlights</string>
     <!-- Below the number of books. -->
     <plurals name="year_finished">
         <item quantity="one">finished book</item>
@@ -446,6 +446,9 @@
     <string name="year_no_day">Without a day</string>
     <string name="year_shelf_about">The thicker the book, the more time you spent on it in Tomesmith.</string>
     <string name="year_shelf_ratings">The number is your rating.</string>
+    <!-- Beside the only book of a year: how long it took, and how the user has rated it. -->
+    <string name="year_time">Time</string>
+    <string name="year_rating">Your rating</string>
     <string name="year_short">The year in short</string>
     <string name="year_most">Most time</string>
     <string name="year_longest">Longest session</string>
@@ -785,11 +788,47 @@
     <string name="repeat_no_meaning">No meaning was kept for this word. You can write your own in the list of words.</string>
     <string name="repeat_done">That is all for today.</string>
     <string name="repeat_nothing">Nothing to repeat today.</string>
-    <string name="repeat_done_count">Answered today: %1$d</string>
+    <!-- At the end of other words than those of today. -->
+    <string name="repeat_done_set">That is all.</string>
+    <string name="repeat_done_count">Answers: %1$d</string>
+    <!-- A button that takes the last answer back. -->
+    <string name="repeat_undo">Undo</string>
     <string name="words_repeat">Repeat %1$d</string>
     <string name="words_repeat_about">Words come again after a day, then after a few days, and after ever longer pauses the better you know them.</string>
     <string name="words_nothing_due">Nothing to repeat today.</string>
     <string name="words_next_due">Nothing to repeat today. The next words come on %1$s.</string>
+    <string name="words_next_tomorrow">Nothing to repeat today. The next words come tomorrow.</string>
+    <!-- Beside "Repeat": opens the choice of the words. -->
+    <string name="words_choose">Choose</string>
+    <string name="words_choose_set">Choose what to repeat</string>
+    <!-- Words whose day has come. New words may follow, for example "7 to repeat, 10 of 51 new words". -->
+    <string name="words_due">%1$d to repeat</string>
+    <plurals name="words_new">
+        <item quantity="one">%1$d new word</item>
+        <item quantity="other">%1$d new words</item>
+    </plurals>
+    <string name="words_new_of">%1$d of %2$d new words</string>
+    <plurals name="words_new_waiting">
+        <item quantity="one">%1$d new word is waiting.</item>
+        <item quantity="other">%1$d new words are waiting.</item>
+    </plurals>
+    <string name="repeat_choice">What to repeat</string>
+    <string name="repeat_today">Today</string>
+    <string name="repeat_waiting">Everything waiting</string>
+    <string name="repeat_waiting_about">Also all of the new ones</string>
+    <string name="repeat_new">Only new</string>
+    <string name="repeat_forgotten">Forgotten before</string>
+    <string name="repeat_forgotten_about">You knew them once, and then not</string>
+    <string name="repeat_all">All words</string>
+    <string name="repeat_all_about">Also those whose day has not come</string>
+    <string name="repeat_early">Before its day, only “Forgot” changes when a word comes again.</string>
+    <string name="repeat_order">Order</string>
+    <!-- The words come one after the other as they wait, or mixed. -->
+    <string name="repeat_in_turn">In turn</string>
+    <string name="repeat_mixed">Mixed</string>
+    <string name="repeat_per_day">New words a day</string>
+    <!-- No limit for the new words of a day. -->
+    <string name="repeat_per_day_all">All</string>
     <string name="words_anki">Export for Anki</string>
     <string name="words_anki_share">Share the file</string>
     <string name="words_anki_save">Save the file</string>

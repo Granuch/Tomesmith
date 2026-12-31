@@ -34,7 +34,7 @@ sealed interface CardTranslation {
 /**
  * The repetition as it is now: the [card] that is shown, or null at the end, whether its meaning is [shown], how
  * many words were [answered] and how many are [left], the card that is shown included. [ready] is false while the
- * words are read.
+ * words are read, and [undoable] says whether there is an answer to take back.
  */
 data class RepetitionState(
     val card: BookWord? = null,
@@ -43,14 +43,19 @@ data class RepetitionState(
     val left: Int = 0,
     val translation: CardTranslation = CardTranslation.Waiting,
     val ready: Boolean = false,
+    val undoable: Boolean = false,
 )
 
 /**
- * Repeats the words of today among those that [query] finds, as the list of words does. Answers are written in
- * [writes], which outlives the screen, so that leaving at once loses nothing.
+ * Repeats the words of [set] among those that [query] finds, as the list of words does, in turn or [mixed], with at most
+ * [perDay] new words for today. Answers are written in [writes], which outlives the screen, so that leaving at once
+ * loses nothing.
  */
 class RepetitionViewModel(
     query: String,
+    set: RepeatSet,
+    mixed: Boolean,
+    perDay: Int?,
     library: LibraryDao,
     private val notes: NotesDao,
     private val translator: Translator,
@@ -65,16 +70,19 @@ class RepetitionViewModel(
     private val reviews = HashMap<Long, WordReviewEntity>()
     private var answered = 0
     private var translating: Job? = null
+    private var writing: Job? = null
+
+    /** What was before an answer: the [queue] behind the card of [item], and [review]. The answer is in the database if it was [written]. */
+    private class Step(val item: BookWord, val queue: List<BookWord>, val review: WordReviewEntity?, val written: Boolean)
+
+    private val steps = ArrayList<Step>()
 
     init {
         viewModelScope.launch {
             val words = bookWords(library, notes).first().only(query)
             notes.reviews().first().associateByTo(reviews) { it.wordId }
-            val time = now()
-            val due = words.filter { isDue(reviews[it.word.id], time, zone) }
-            // Words that came before go first, the longest waiting first; then the new ones in the order in which they were kept.
-            queue += due.filter { it.word.id in reviews }.sortedBy { reviews.getValue(it.word.id).dueAt }
-            queue += due.filter { it.word.id !in reviews }.sortedBy { it.word.createdAt }
+            val chosen = wordsToRepeat(set, words, reviews, perDay, now(), zone)
+            queue += if (mixed) chosen.shuffled() else chosen
             next()
         }
     }
@@ -83,19 +91,44 @@ class RepetitionViewModel(
 
     fun answer(recall: Recall) {
         val item = _state.value.card ?: return
-        val review = nextReview(item.word.id, reviews[item.word.id], recall, now(), zone)
-        reviews[item.word.id] = review
-        writes.launch { notes.setReview(review) }
+        val review = reviewAfter(item.word.id, reviews[item.word.id], recall, now(), zone)
+        steps += Step(item, queue.toList(), reviews[item.word.id], written = review != null)
+        if (review != null) {
+            reviews[item.word.id] = review
+            write { notes.setReview(review) }
+        }
         answered++
         // A forgotten word comes once more at the end.
         if (recall == Recall.FORGOT) queue.addLast(item)
         next()
     }
 
-    private fun next() {
+    /** Takes the last answer back: its word is shown again, and comes on the day on which it came before. */
+    fun undo() {
+        val step = steps.removeLastOrNull() ?: return
+        val id = step.item.word.id
+        if (step.review == null) reviews -= id else reviews[id] = step.review
+        if (step.written) write { if (step.review == null) notes.removeReview(id) else notes.setReview(step.review) }
+        queue.clear()
+        queue += step.queue
+        answered--
+        show(step.item, shown = true)
+    }
+
+    /** One after the other: an answer that is written after the next one, or after it was taken back, would win. */
+    private fun write(action: suspend () -> Unit) {
+        val before = writing
+        writing = writes.launch {
+            before?.join()
+            action()
+        }
+    }
+
+    private fun next() = show(queue.removeFirstOrNull(), shown = false)
+
+    private fun show(item: BookWord?, shown: Boolean) {
         translating?.cancel()
-        val item = queue.removeFirstOrNull()
-        _state.value = RepetitionState(item, false, answered, queue.size + if (item == null) 0 else 1, CardTranslation.Waiting, ready = true)
+        _state.value = RepetitionState(item, shown, answered, queue.size + if (item == null) 0 else 1, CardTranslation.Waiting, ready = true, undoable = steps.isNotEmpty())
         if (item == null) return
         // While the user remembers, the sentence is translated already.
         translating = viewModelScope.launch {

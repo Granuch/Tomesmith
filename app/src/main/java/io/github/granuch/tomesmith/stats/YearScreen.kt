@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.BEST_RATING
+import io.github.granuch.tomesmith.ui.BookCover
 import io.github.granuch.tomesmith.ui.InterfaceFont
 import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.ScreenHeader
@@ -64,7 +66,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as NameStyle
 import java.util.Locale
 
-/** A year of reading: its finished books on shelves, and what there is to remember. */
+/** A year of reading: its finished books, and what there is to remember. A few books are shown by their covers, many of them on shelves, which would be half empty with a few. */
 @Composable
 fun YearScreen(year: YearInBooks, coverFile: (String) -> File, onBook: (Long) -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
     val locale = Locale.forLanguageTag(stringResource(R.string.language))
@@ -84,7 +86,14 @@ fun YearScreen(year: YearInBooks, coverFile: (String) -> File, onBook: (Long) ->
                 }
                 year.since?.let { Hint(stringResource(R.string.year_since, dateOf(it))) }
             }
-            if (year.books.isNotEmpty()) {
+            val few = year.books.size <= FEW_BOOKS
+            if (few && year.books.isNotEmpty()) {
+                item(key = "covers") {
+                    if (year.books.size == 1) OneBook(year.books.single(), coverFile, locale, onBook) else Covers(year.books, coverFile, locale, onBook)
+                    if (year.books.size > 1 && year.best.isNotEmpty()) Hint(stringResource(R.string.year_shelf_ratings))
+                }
+            }
+            if (!few) {
                 item(key = "shelves") {
                     Bookcase(year.books, bookColors(year.books.map { it.book }, coverFile), locale, onBook)
                     if (year.books.any { it.readMs > 0 }) Hint(stringResource(R.string.year_shelf_about))
@@ -92,7 +101,7 @@ fun YearScreen(year: YearInBooks, coverFile: (String) -> File, onBook: (Long) ->
                 }
             }
             item(key = "short") { InShort(year, locale) }
-            if (year.books.isNotEmpty()) {
+            if (!few) {
                 item(key = "finished") { Heading(stringResource(R.string.finished_books), year.books.size.toString()) }
                 itemsIndexed(year.books) { _, book -> BookLine(book, locale) { onBook(book.book.id) } }
             }
@@ -102,6 +111,73 @@ fun YearScreen(year: YearInBooks, coverFile: (String) -> File, onBook: (Long) ->
 
 @Composable
 private fun Hint(text: String) = Text(text, Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+
+/** Up to here the covers of the books say more than their backs. */
+private const val FEW_BOOKS = 12
+
+@Composable
+private fun YearBook.spoken(): String = rating?.let { stringResource(R.string.title_and_value, book.title, stringResource(R.string.rating_value, it, BEST_RATING)) } ?: book.title
+
+private fun YearBook.day(locale: Locale): String? = if (yearOnly) null else DateTimeFormatter.ofPattern("d MMM", locale).format(date)
+
+@Composable
+private fun YearCover(item: YearBook, coverFile: (String) -> File, modifier: Modifier = Modifier) =
+    BookCover(item.book.coverFile?.let(coverFile), item.book.title, item.book.authors, item.book.id, progress = 0f, length = item.book.length, modifier = modifier)
+
+/** The covers side by side in the order of the year, each with its day and the user's rating. */
+@Composable
+private fun Covers(books: List<YearBook>, coverFile: (String) -> File, locale: Locale, onBook: (Long) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 20.dp)) {
+        val columns = (maxWidth / 130.dp).toInt().coerceAtLeast(3)
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            for (row in books.chunked(columns)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    for (item in row) {
+                        val spoken = item.spoken()
+                        val open = { onBook(item.book.id) }
+                        Column(
+                            Modifier.weight(1f).clickable(onClick = open).clearAndSetSemantics {
+                                contentDescription = spoken
+                                role = Role.Button
+                                onClick { open(); true }
+                            },
+                        ) {
+                            YearCover(item, coverFile)
+                            // As wide as the cover itself, without the edge of its pages.
+                            Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 14.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(item.day(locale).orEmpty(), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                item.rating?.let { Text(it.toString(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall) }
+                            }
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/** The only book of the year gets a large cover, with what is known about it beside it. */
+@Composable
+private fun OneBook(item: YearBook, coverFile: (String) -> File, locale: Locale, onBook: (Long) -> Unit) {
+    val facts = listOfNotNull(
+        item.day(locale)?.let { stringResource(R.string.finished) to it },
+        if (item.readMs > 0) stringResource(R.string.year_time) to duration(item.readMs) else null,
+        item.rating?.let { stringResource(R.string.year_rating) to stringResource(R.string.rating_value, it, BEST_RATING) },
+    )
+    val title = item.book.title
+    Row(Modifier.fillMaxWidth().padding(top = 20.dp).clickable(role = Role.Button) { onBook(item.book.id) }.semantics { contentDescription = title }, Arrangement.spacedBy(14.dp)) {
+        YearCover(item, coverFile, Modifier.width(182.dp))
+        Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
+            for ((name, value) in facts) {
+                Column {
+                    Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(value, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun Bookcase(books: List<YearBook>, colors: Map<Long, Color>, locale: Locale, onBook: (Long) -> Unit) {
@@ -137,7 +213,7 @@ private val DarkInk = Color(0xFF1D222B)
 /** The title along the back of the book, and the rating at its foot. The letters do not grow with the font of the phone, because the book does not either: the list below has the whole title. */
 @Composable
 private fun Spine(item: YearBook, width: Dp, height: Dp, color: Color, measurer: TextMeasurer, onClick: () -> Unit) {
-    val spoken = item.rating?.let { stringResource(R.string.title_and_value, item.book.title, stringResource(R.string.rating_value, it, BEST_RATING)) } ?: item.book.title
+    val spoken = item.spoken()
     // Whichever is easier to read.
     val ink = if (color.luminance() > 0.21f) DarkInk else Color.White
     Spacer(
@@ -197,7 +273,7 @@ private fun BookLine(item: YearBook, locale: Locale, onClick: () -> Unit) {
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(64.dp)) {
-                if (!item.yearOnly) Text(DateTimeFormatter.ofPattern("d MMM", locale).format(item.date), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item.day(locale)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Text(item.book.title, Modifier.weight(1f))
             item.rating?.let { Text(it.toString(), Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold) }

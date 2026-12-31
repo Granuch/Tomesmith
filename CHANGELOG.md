@@ -2,6 +2,22 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.2] - 2027-01-01
+
+You decide which words come back, and a slip of the finger can be undone.
+
+### Words
+- “Repeat” brings at most 10 new words a day, so that a long list does not come all at once. You can change the number: none, 5, 10, 20 or all.
+- “Choose” beside it lets you repeat something else: everything that waits, only new words, those that you have forgotten before, or all words. They come in turn or mixed.
+- You can repeat a word before its day. Then only “Forgot” changes when it comes again.
+- “Undo” takes your last answer back, and the ones before it too.
+
+### Statistics
+- “2026 in books” shows the covers of your books while there are only a few of them. From 13 books on they stand on shelves, as before.
+
+### Fixed
+- When you started the Wi-Fi upload again, its address could rarely end with another number than before. Now it stays the same.
+
 ## [0.12.1] - 2026-12-31
 
 The words that you looked up come back, until you know them.

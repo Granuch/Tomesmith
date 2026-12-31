@@ -27,6 +27,9 @@ enum class LibraryGroup { ALL, FAVORITES, AUTHORS, SERIES, SHELVES, GENRES, STAT
 
 enum class BookOrder { RECENT, ADDED, TITLE, AUTHOR }
 
+/** How words are repeated: at most [newPerDay] new ones a day, or all of them when it is null, in turn or [mixed]. */
+data class RepetitionSettings(val newPerDay: Int? = 10, val mixed: Boolean = false)
+
 /** How the library is shown; [list] means lines instead of covers. */
 data class LibraryView(val group: LibraryGroup = LibraryGroup.ALL, val order: BookOrder = BookOrder.RECENT, val list: Boolean = false)
 
@@ -132,6 +135,23 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         store.edit { it[KEEP_WORDS] = on }
     }
 
+    val repetition: Flow<RepetitionSettings> = store.data.map(::readRepetition).distinctUntilChanged()
+
+    suspend fun updateRepetition(change: (RepetitionSettings) -> RepetitionSettings) {
+        store.edit {
+            val new = change(readRepetition(it))
+            it[NEW_WORDS] = new.newPerDay ?: ALL_NEW_WORDS
+            it[REPEAT_MIXED] = new.mixed
+        }
+    }
+
+    private fun readRepetition(settings: Preferences): RepetitionSettings {
+        val default = RepetitionSettings()
+        return RepetitionSettings(settings[NEW_WORDS].let { if (it == null) default.newPerDay else newPerDay(it) }, settings[REPEAT_MIXED] ?: default.mixed)
+    }
+
+    private fun newPerDay(stored: Int): Int? = stored.takeIf { it >= 0 }
+
     /** The dictionaries in the order of the user, and whether each of them is used. Their files belong to this phone, so this is not in a backup. */
     val dictionaries: Flow<Map<String, Boolean>> = store.data.map { settings ->
         settings[DICTIONARIES].orEmpty().lines().filter { it.isNotEmpty() }.associate { it.drop(1) to it.startsWith("+") }
@@ -235,6 +255,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     suspend fun export(): JSONObject {
         val text = text.first()
         val library = library.first()
+        val repetition = repetition.first()
         return JSONObject()
             .put("libraryGroup", library.group.name)
             .put("libraryOrder", library.order.name)
@@ -261,6 +282,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .put("pageLines", lines.first().encode())
             .put("tapZones", tapZones.first().encode())
             .put("keepWords", keepWords.first())
+            .put("newWordsPerDay", repetition.newPerDay ?: ALL_NEW_WORDS)
+            .put("repeatMixed", repetition.mixed)
             .put("checkUpdates", checkUpdates.first())
     }
 
@@ -268,6 +291,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     suspend fun import(saved: JSONObject) {
         AppTheme.entries.find { it.name == saved.optString("theme") }?.let { setTheme(it) }
         if (saved.has("keepWords")) setKeepWords(saved.getBoolean("keepWords"))
+        updateRepetition { now ->
+            RepetitionSettings(if (saved.has("newWordsPerDay")) newPerDay(saved.getInt("newWordsPerDay")) else now.newPerDay, saved.optBoolean("repeatMixed", now.mixed))
+        }
         if (saved.has("checkUpdates")) setCheckUpdates(saved.getBoolean("checkUpdates"))
         if (saved.has("tapZones")) updateTapZones { TapZones.decode(saved.getString("tapZones")) }
         if (saved.has("pageLines")) updateLines { PageLines.decode(saved.getString("pageLines")) }
@@ -330,6 +356,11 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val LOOK_UP_APP = stringPreferencesKey("lookUpApp")
         private val QUOTE_COLOR = stringPreferencesKey("quoteColor")
         private val KEEP_WORDS = booleanPreferencesKey("keepWords")
+        private val NEW_WORDS = intPreferencesKey("newWordsPerDay")
+        private val REPEAT_MIXED = booleanPreferencesKey("repeatMixed")
+
+        /** Instead of a number of new words a day: no limit. */
+        private const val ALL_NEW_WORDS = -1
         private val DICTIONARIES = stringPreferencesKey("dictionaries")
         private val SEEN_VERSION = stringPreferencesKey("seenVersion")
         private val CHECK_UPDATES = booleanPreferencesKey("checkUpdates")

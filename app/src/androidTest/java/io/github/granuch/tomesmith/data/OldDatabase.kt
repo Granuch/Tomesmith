@@ -57,6 +57,7 @@ object OldDatabase {
                         "VALUES (2, 7, 'бричка', 'carriage', 'Ехала бричка.', 6, 6, 120, 126, NULL, NULL, 24)",
                 )
             }
+            if (version >= 20) connection.execSQL("INSERT INTO word_review (wordId, dueAt, intervalDays, ease, reps, lapses, reviewedAt) VALUES (2, 1000, 4, 2350, 2, 1, 900)")
             if (version >= 3) {
                 connection.execSQL("INSERT INTO shelf (id, name) VALUES (5, 'Дача')")
                 connection.execSQL("INSERT INTO shelf_book (shelfId, bookId) VALUES (5, 7)")
