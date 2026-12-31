@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -193,9 +194,10 @@ internal fun LookUpPanel(
 /** [inText] is the form in the book when it is another one. */
 @Composable
 private fun WordTitle(word: String, inText: String?) {
-    Row(Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 4.dp), Arrangement.spacedBy(10.dp)) {
-        Text(word, Modifier.weight(1f, fill = false).alignByBaseline().semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        if (inText != null) Text(stringResource(R.string.look_up_form, inText), Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    // A phrase and its words in the book may not fit beside each other: then the second goes below, rather than squeezing the first.
+    FlowRow(Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 4.dp), Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.Bottom) {
+        Text(word, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        if (inText != null) Text(stringResource(R.string.look_up_form, inText), Modifier.padding(bottom = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
