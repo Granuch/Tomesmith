@@ -48,7 +48,8 @@ fun RepetitionScreen(state: RepetitionState, onShow: () -> Unit, onAnswer: (Reca
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), Arrangement.spacedBy(14.dp)) {
             Text(card.book.title, Modifier.padding(top = 12.dp), color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
-            SelectionContainer { Text(marked(card.word), style = MaterialTheme.typography.headlineSmall) }
+            // Like in the list of words: the sentence quiet, the word strong. A bold sentence would hide the word.
+            SelectionContainer { Text(marked(card.word), color = muted, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Normal)) }
             if (state.shown) {
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 Text(card.word.word, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
