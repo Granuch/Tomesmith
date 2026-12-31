@@ -2,6 +2,16 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.1] - 2026-12-31
+
+The words that you looked up come back, until you know them.
+
+### Words
+- “Repeat” in the list of words shows the words of today one by one: first the sentence from the book, then, after a tap, the meaning and the sentence in your language, when a translation model is on the phone. Say “Forgot”, “Hard” or “Know”.
+- A known word comes again after a day, then after four days, and after ever longer pauses. A forgotten one comes once more at the end, and then starts anew. This is a simple form of the method of Anki.
+- With a search, only the words that it finds are repeated: the words of one book, for instance.
+- “Export for Anki” makes a file that Anki imports into its basic cards: the sentence with the word in bold on the front, the word, its meaning and the translated sentence on the back. Importing it again updates the cards instead of doubling them.
+
 ## [0.12.0] - 2026-12-31
 
 Help for those who read in another language: the phrase that a word belongs to, and the whole sentence in your language, without internet.

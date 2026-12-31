@@ -86,6 +86,8 @@ import io.github.granuch.tomesmith.library.LibraryViewModel
 import io.github.granuch.tomesmith.library.QuotesScreen
 import io.github.granuch.tomesmith.library.QuotesViewModel
 import io.github.granuch.tomesmith.library.RemovalDialog
+import io.github.granuch.tomesmith.library.RepetitionScreen
+import io.github.granuch.tomesmith.library.RepetitionViewModel
 import io.github.granuch.tomesmith.library.ReviewScreen
 import io.github.granuch.tomesmith.library.ReviewViewModel
 import io.github.granuch.tomesmith.library.SeriesScreen
@@ -175,6 +177,10 @@ private data class QuotesRoute(val bookId: Long? = null) : NavKey
 /** A word that was looked up. */
 @Serializable
 private data class WordRoute(val wordId: Long) : NavKey
+
+/** The words of today among those that [query] finds. */
+@Serializable
+private data class RepetitionRoute(val query: String) : NavKey
 
 @Serializable
 private data class BookRoute(val bookId: Long) : NavKey
@@ -452,9 +458,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     var words by rememberSaveable { mutableStateOf(false) }
                     val tabs = @Composable { TextTabs(listOf(stringResource(R.string.quotes), stringResource(R.string.words)), if (words) 1 else 0) { words = it == 1 } }
                     if (words) {
-                        val model = viewModel { WordsViewModel(container.library, container.notes) }
-                        val all by model.state.collectAsStateWithLifecycle()
-                        all?.let { WordsScreen(it, onChoose = { id -> backStack.add(WordRoute(id)) }, tabs, padding) }
+                        val model = viewModel { WordsViewModel(container.library, container.notes, container.translator) }
+                        val state by model.state.collectAsStateWithLifecycle()
+                        state?.let { WordsScreen(it, onChoose = { id -> backStack.add(WordRoute(id)) }, onRepeat = { query -> backStack.add(RepetitionRoute(query)) }, model::forAnki, tabs, padding) }
                         return@entry
                     }
                     val model = viewModel { QuotesViewModel(route.bookId, container.library, container.notes) }
@@ -469,6 +475,11 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             tabs = if (route.bookId == null) tabs else ({}),
                         )
                     }
+                }
+                entry<RepetitionRoute> { route ->
+                    val model = viewModel { RepetitionViewModel(route.query, container.library, container.notes, container.translator, container.scope) }
+                    val state by model.state.collectAsStateWithLifecycle()
+                    RepetitionScreen(state, model::show, model::answer, onBack = { backStack.remove(route) }, padding)
                 }
                 entry<WordRoute> { route ->
                     val model = viewModel { WordViewModel(route.wordId, container.library, container.notes) }

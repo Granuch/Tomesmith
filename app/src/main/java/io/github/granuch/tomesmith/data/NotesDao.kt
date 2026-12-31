@@ -138,6 +138,13 @@ interface NotesDao {
     @Query("UPDATE word SET word = :word, meaning = :meaning WHERE id = :id")
     suspend fun correctWord(id: Long, word: String, meaning: String?)
 
+    /** How the repetition of every word went until now. */
+    @Query("SELECT * FROM word_review")
+    fun reviews(): Flow<List<WordReviewEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun setReview(review: WordReviewEntity)
+
     @Query("DELETE FROM word WHERE id = :id")
     suspend fun removeWord(id: Long)
 

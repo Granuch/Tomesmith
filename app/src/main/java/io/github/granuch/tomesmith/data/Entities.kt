@@ -322,6 +322,25 @@ data class WordEntity(
     val found: String get() = sentence.substring(foundAt, foundAt + foundLength)
 }
 
+/**
+ * When a [WordEntity] comes again in the repetition, and how it went until now. A word without one is new. [ease] is
+ * in thousandths, as in Anki: 2500 makes the next pause two and a half times as long as the last one. A word that is
+ * deleted takes this with it.
+ */
+@Entity(
+    tableName = "word_review",
+    foreignKeys = [ForeignKey(entity = WordEntity::class, parentColumns = ["id"], childColumns = ["wordId"], onDelete = ForeignKey.CASCADE)],
+)
+data class WordReviewEntity(
+    @PrimaryKey val wordId: Long,
+    val dueAt: Long,
+    val intervalDays: Int,
+    val ease: Int,
+    val reps: Int,
+    val lapses: Int,
+    val reviewedAt: Long,
+)
+
 /** A book with a star. */
 @Entity(
     tableName = "favorite",
