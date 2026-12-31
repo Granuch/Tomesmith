@@ -741,7 +741,7 @@
     <string name="project_page" translatable="false">github.com/Granuch/Tomesmith</string>
     <string name="settings_no_folder">Not chosen</string>
     <string name="dictionaries">Dictionaries</string>
-    <string name="dictionaries_settings">Meanings of words while you read, without internet and without another app.</string>
+    <string name="dictionaries_settings">Meanings of words and translations of their sentences while you read, without internet and without another app.</string>
     <string name="dictionaries_open">Your dictionaries</string>
     <string name="dictionaries_about">Hold a finger on a word in a book and choose “Look up”. The first dictionary answers first.</string>
     <string name="dictionary_size">%1$,d words, %2$d MB</string>
@@ -758,4 +758,22 @@
     <string name="dictionary_too_big">This is too much for one dictionary.</string>
     <string name="dictionary_no_space">There is not enough space on the phone.</string>
     <string name="dictionary_unreadable">The file cannot be opened. Copy it to the phone and choose it there.</string>
+    <string name="translation">Sentence translation</string>
+    <string name="translation_open">Sentence translation</string>
+    <string name="translation_about">Under the meaning of a word, its whole sentence appears in your language. The translation models of Firefox work without internet once they are on the phone. They are not a part of a backup.</string>
+    <string name="translation_add">Download a pair of languages</string>
+    <string name="translation_from_mozilla">From Mozilla, the makers of Firefox. Nothing else is sent or received.</string>
+    <string name="translation_size">%1$d MB</string>
+    <string name="translation_download">Download</string>
+    <string name="translation_download_text">%1$d MB will be downloaded from Mozilla. Better over Wi-Fi.</string>
+    <string name="translation_downloading">%1$d of %2$d MB</string>
+    <string name="translation_delete">Delete this model? %1$d MB become free. You can download it again at any time.</string>
+    <string name="translation_not_downloaded">Not downloaded</string>
+    <string name="translation_offline">There is no connection to Mozilla. Try again later.</string>
+    <string name="translation_damaged">What has come is not the right file. Try again.</string>
+    <string name="translation_engine_missing">This version of Tomesmith translates with a newer engine, about 5 MB.</string>
+    <string name="translation_again">Download it</string>
+    <string name="translation_sentence">In this sentence</string>
+    <string name="translation_working">Translating…</string>
+    <string name="translation_failed">This sentence could not be translated.</string>
 </resources>

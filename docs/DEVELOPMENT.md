@@ -32,6 +32,8 @@ The tests in `app/src/androidTest` need an emulator:
 ./gradlew connectedDebugAndroidTest
 ```
 
+One of them downloads a real translation model from Mozilla, about 32 MB, the first time on every device, and is skipped without internet.
+
 On GitHub the workflow `device-tests.yml` runs them on Android 13 and 15 for every pull request. It also installs the published version, reads and marks something with it, puts the new one over it, and compares every row of the database. It also lets the app replace itself, as an update from the settings does. By hand the workflow can repeat the tests up to five times, to find those that fail only sometimes.
 
 ## Making a release
@@ -54,3 +56,13 @@ gh attestation verify tomesmith-<version>.apk --repo Granuch/Tomesmith
 ```
 
 The SHA-256 of the signing certificate begins with `032b8c29`.
+
+## Translation models
+
+The list of models that the app offers, with the size and SHA-256 of every file, is `app/src/main/assets/translator/catalog.json`. It is written, together with the script of the engine beside it, by
+
+```sh
+python .github/scripts/translation-catalog.py
+```
+
+from the same place where Firefox takes them. The app downloads nothing that is not in this list and checks every file, so newer models reach users only with a new version of the app.

@@ -15,6 +15,9 @@ import io.github.granuch.tomesmith.dictionary.DictionaryAnswer
 import io.github.granuch.tomesmith.dictionary.DictionaryStore
 import io.github.granuch.tomesmith.dictionary.FoundEntry
 import io.github.granuch.tomesmith.settings.SettingsStore
+import io.github.granuch.tomesmith.translation.Translated
+import io.github.granuch.tomesmith.translation.TranslationException
+import io.github.granuch.tomesmith.translation.Translator
 import java.io.File
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -69,8 +72,14 @@ interface NoteActions {
     /** Takes the word at this place away again, if [keepWord] has just added it. */
     fun dropWord(place: QuotePlace)
 
-    /** What the user's own dictionaries say. Null when there are none. */
-    suspend fun look(words: String, language: String?): DictionaryAnswer?
+    /** What the user's own dictionaries say. Null when there are none. [context] is the word in its sentence, where phrases around it are looked for. */
+    suspend fun look(words: String, language: String?, context: FoundWord? = null): DictionaryAnswer?
+
+    /**
+     * [sentence] in the language of the user, with the words from [start] up to [end] marked. Null without a model that
+     * translates from [language]. Throws [TranslationException] when the engine fails.
+     */
+    suspend fun translate(language: String?, sentence: String, start: Int, end: Int): Translated?
 
     /** What the user thinks of the whole book. Null takes the rating away. */
     fun rate(rating: Int?)
@@ -85,6 +94,7 @@ class NotesViewModel(
     library: LibraryDao,
     private val settings: SettingsStore,
     private val dictionaries: DictionaryStore,
+    private val translator: Translator,
     coverFile: (String) -> File,
 ) : ViewModel(), NoteActions {
     val state: StateFlow<BookNotes> = combine(notes.bookmarks(bookId), notes.quotes(bookId), library.shownBook(bookId), settings.lookUpApp, notes.review(bookId)) { bookmarks, quotes, book, app, review ->
@@ -140,7 +150,9 @@ class NotesViewModel(
 
     override fun keepWord(place: QuotePlace, found: FoundWord, entry: FoundEntry?) {
         val word = WordEntity(
-            bookId = bookId, word = entry?.word ?: found.word, meaning = entry?.short, sentence = found.sentence, foundAt = found.at, foundLength = found.word.length,
+            bookId = bookId, word = entry?.word ?: found.word, meaning = entry?.short, sentence = found.sentence,
+            // A phrase is kept with all of its words in the sentence.
+            foundAt = entry?.inSentence?.first ?: found.at, foundLength = entry?.inSentence?.let { it.last + 1 - it.first } ?: found.word.length,
             startOffset = place.start, endOffset = place.end, startLetter = place.letters?.start, endLetter = place.letters?.end, createdAt = System.currentTimeMillis(),
         )
         viewModelScope.launch { kept = notes.keep(word)?.let { place to it } }
@@ -153,7 +165,9 @@ class NotesViewModel(
         }
     }
 
-    override suspend fun look(words: String, language: String?): DictionaryAnswer? = dictionaries.look(words, language)
+    override suspend fun look(words: String, language: String?, context: FoundWord?): DictionaryAnswer? = dictionaries.look(words, language, context)
+
+    override suspend fun translate(language: String?, sentence: String, start: Int, end: Int): Translated? = translator.translate(language, sentence, start, end)
 
     override fun rate(rating: Int?) {
         viewModelScope.launch { notes.rate(bookId, rating, System.currentTimeMillis()) }

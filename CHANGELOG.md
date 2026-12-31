@@ -2,6 +2,19 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2026-12-31
+
+Help for those who read in another language: the phrase that a word belongs to, and the whole sentence in your language, without internet.
+
+### Dictionaries
+- When a word belongs to a phrase that your dictionary knows, such as “kick the bucket”, “put up with” or “make up one’s mind”, the phrase comes first, also when the book says “kicked the bucket” or “made up his mind”. You no longer have to select all of its words.
+- A kept word takes the whole phrase, with its meaning.
+
+### Sentence translation
+- Under the meaning of a word you see its sentence translated into your language, with the word marked in both. It works without internet, with the translation models of Firefox.
+- Settings, “Sentence translation”: download a pair of languages, such as English to Spanish, once. It takes about 20 to 45 MB and comes from Mozilla, the makers of Firefox, only after your tap. Nothing of your books is sent anywhere.
+- Without a model the panel stays as it was.
+
 ## [0.11.6] - 2026-12-27
 
 A tap can no longer wait for a text that never comes.

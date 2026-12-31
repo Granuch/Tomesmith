@@ -119,6 +119,7 @@ import io.github.granuch.tomesmith.stats.UndatedScreen
 import io.github.granuch.tomesmith.stats.UndatedViewModel
 import io.github.granuch.tomesmith.stats.YearScreen
 import io.github.granuch.tomesmith.stats.YearViewModel
+import io.github.granuch.tomesmith.translation.TranslationScreen
 import io.github.granuch.tomesmith.update.GreetingDialog
 import io.github.granuch.tomesmith.update.UpdateDialog
 import io.github.granuch.tomesmith.upload.LOCAL_NETWORK_PERMISSION
@@ -156,6 +157,9 @@ private data object UploadRoute : NavKey
 
 @Serializable
 private data object DictionariesRoute : NavKey
+
+@Serializable
+private data object TranslationRoute : NavKey
 
 @Serializable
 private data class ReaderRoute(val bookId: Long, val visited: Int? = null, val query: String? = null, val nth: Int = 0) : NavKey
@@ -388,7 +392,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file: Uri? ->
                         if (file != null) lookModel.addFont(file)
                     }
-                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes, container.library, container.settings, container.dictionaries, container.covers::file) }
+                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes, container.library, container.settings, container.dictionaries, container.translator, container.covers::file) }
                     val notes by notesModel.state.collectAsStateWithLifecycle()
                     look?.let {
                         ReaderScreen(
@@ -537,6 +541,24 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                         )
                     }
                 }
+                entry<TranslationRoute> { route ->
+                    val store = container.translations
+                    val installed by store.installed.collectAsStateWithLifecycle()
+                    val engineReady by store.engineReady.collectAsStateWithLifecycle()
+                    val fetching by store.fetching.collectAsStateWithLifecycle()
+                    TranslationScreen(
+                        catalog = store.catalog,
+                        installed = installed,
+                        engineReady = engineReady,
+                        fetching = fetching,
+                        onDownload = store::download,
+                        onCancel = store::cancel,
+                        onRemove = { id -> container.scope.launch { store.remove(id) } },
+                        onCloseProblem = store::close,
+                        onBack = { backStack.remove(route) },
+                        contentPadding = padding,
+                    )
+                }
                 entry<SettingsRoute> {
                     val bare by remember { combine(container.library.books(), container.library.leftAsIs(), ::withoutData) }.collectAsStateWithLifecycle(emptyList())
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)
@@ -577,6 +599,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             },
                             catalog = { CatalogSection(googleKey != null, bare.size, { backStack.add(ReviewRoute) }) { key -> container.scope.launch { container.settings.setGoogleKey(key) } } },
                             onDictionaries = { backStack.add(DictionariesRoute) },
+                            onTranslation = { backStack.add(TranslationRoute) },
                             transfer = if (hasFbReader) ({ TransferSection(transfer::search) }) else null,
                         )
                         TransferDialog(transferState, transfer::confirm, transfer::close)

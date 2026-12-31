@@ -566,16 +566,25 @@ private fun OpenedBook(
             )
             Overlay.LOOK_UP -> {
                 val found = word
+                val language = state.book.content.language
+                // Once for the word: a new one would translate again.
+                val sentence = remember(found, language) {
+                    found?.let { word ->
+                        LookedSentence(word.sentence, word.at until word.at + word.word.length) { mark -> actions.translate(language, word.sentence, mark.first, mark.last + 1) }
+                    }
+                }
                 LookUpPanel(
                     words = selected,
                     last = notes.lookUpApp,
-                    look = { actions.look(it, state.book.content.language) },
+                    // Only the words that were selected have a sentence around them, not a similar word that is tapped afterwards.
+                    look = { actions.look(it, state.book.content.language, found.takeIf { _ -> it == selected }) },
                     onUsed = { app ->
                         actions.usedToLookUp(app)
                         if (found != null && notes.keepWords) actions.keepWord(selectedPlace, found)
                     },
                     onClose = { overlay = Overlay.NONE },
                     onFound = { entry -> if (found != null && notes.keepWords) actions.keepWord(selectedPlace, found, entry) },
+                    sentence = sentence,
                     below = if (found == null) null else ({ entry ->
                         KeepWordSwitch(entry?.word ?: found.word, entry?.short != null, notes.keepWords) { on ->
                             actions.setKeepWords(on)

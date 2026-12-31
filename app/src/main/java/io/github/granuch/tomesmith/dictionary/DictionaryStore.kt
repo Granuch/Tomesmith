@@ -6,6 +6,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import io.github.granuch.tomesmith.book.FoundWord
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.File
 import java.io.FilterInputStream
@@ -34,17 +35,24 @@ import org.json.JSONObject
 /** A dictionary on the phone. [forms] is the number of other forms of its words that it knows. */
 data class Dictionary(val id: String, val name: String, val words: Int, val forms: Int, val bytes: Long, val description: String, val on: Boolean = true)
 
-/** A word with everything that the dictionaries say about it. [entries] go with the names of the dictionaries. */
-data class FoundEntry(val word: String, val entries: List<Pair<String, Meaning>>) {
+/**
+ * A word with everything that the dictionaries say about it. [entries] go with the names of the dictionaries. A phrase
+ * that was found around the word in its sentence has [inSentence], where it stands there, and [inText], how it is written there.
+ */
+data class FoundEntry(val word: String, val entries: List<Pair<String, Meaning>>, val inSentence: IntRange? = null, val inText: String? = null) {
     /** One line for the user's own list of words. */
     val short: String? get() = entries.firstNotNullOfOrNull { it.second.short }
 }
 
 /**
  * What the dictionaries know about [asked]: the words themselves first, then those of which it is a form. When there
- * are none, [similar] words are offered, which may be something else entirely.
+ * are none, [similar] words are offered, which may be something else entirely. [phrases] are those that the word
+ * stands in, in its sentence, such as "kick the bucket"; they come before everything else.
  */
-class DictionaryAnswer(val asked: String, val found: List<FoundEntry>, val similar: List<String>)
+class DictionaryAnswer(val asked: String, val found: List<FoundEntry>, val similar: List<String>, val phrases: List<FoundEntry> = emptyList()) {
+    /** What is shown first. */
+    val first: FoundEntry? get() = phrases.firstOrNull() ?: found.firstOrNull()
+}
 
 enum class DictionaryProblem { UNKNOWN, INCOMPLETE, DAMAGED, TOO_BIG, NO_SPACE, UNREADABLE }
 
@@ -86,8 +94,31 @@ class DictionaryStore(
     private val mutex = Mutex()
     private val open = HashMap<String, SQLiteConnection>()
 
+    /** The entries of several words of each dictionary, by every word of their own. Read when they are needed first. */
+    private val phrases = HashMap<String, Map<String, List<Phrase>>>()
+
+    private fun forget(id: String) {
+        open.remove(id)?.close()
+        phrases.remove(id)
+    }
+
     init {
-        scope.launch { withContext(Dispatchers.IO) { mutex.withLock { read() } } }
+        scope.launch {
+            withContext(Dispatchers.IO) { mutex.withLock { read() } }
+            readPhrases()
+        }
+    }
+
+    /** Reads the phrases of the dictionaries ahead, so that the first word that is looked up does not wait for them. */
+    private suspend fun readPhrases() = withContext(Dispatchers.IO) {
+        for (one in stored.value.orEmpty()) mutex.withLock {
+            try {
+                if (File(File(directory, one.id), ABOUT).isFile) phrasesOf(one)
+            } catch (e: SQLException) {
+                // Looking up says it again, when somebody needs the dictionary.
+                Log.w(TAG, "The phrases of a dictionary cannot be read", e)
+            }
+        }
     }
 
     private fun read() {
@@ -111,6 +142,7 @@ class DictionaryStore(
         scope.launch {
             _adding.value = try {
                 withContext(Dispatchers.IO) { mutex.withLock { take(files) } }
+                readPhrases()
                 Adding.None
             } catch (e: DictionaryException) {
                 Log.w(TAG, "The dictionary was not added: ${e.problem}", e.cause)
@@ -125,7 +157,7 @@ class DictionaryStore(
 
     suspend fun remove(id: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            open.remove(id)?.close()
+            forget(id)
             val folder = File(directory, id)
             // Without this file it is gone, whatever happens to the rest.
             File(folder, ABOUT).delete()
@@ -274,7 +306,7 @@ class DictionaryStore(
         val old = stored.value.orEmpty().find { it.name == info.name }
         val target = File(directory, old?.id ?: System.currentTimeMillis().toString().let { time -> generateSequence(0) { it + 1 }.map { "$time-$it" }.first { !File(directory, it).exists() } })
         if (old != null) {
-            open.remove(old.id)?.close()
+            forget(old.id)
             File(target, ABOUT).delete()
             target.deleteRecursively()
         }
@@ -297,8 +329,11 @@ class DictionaryStore(
 
     private inline fun <T> SQLiteStatement.all(read: SQLiteStatement.() -> T): List<T> = buildList { while (step()) add(read()) }
 
-    /** Null when there is no dictionary to look into, or when [words] are none. [language] is the one of the book, if it is known. */
-    suspend fun look(words: String, language: String?): DictionaryAnswer? {
+    /**
+     * Null when there is no dictionary to look into, or when [words] are none. [language] is the one of the book, if it
+     * is known. With [context], the words as they stand in their sentence, phrases around them are looked for as well.
+     */
+    suspend fun look(words: String, language: String?, context: FoundWord? = null): DictionaryAnswer? {
         val key = wordKey(words)
         // A sentence is something for a translator.
         if (key.isEmpty() || key.count { it == ' ' } >= MOST_WORDS) return null
@@ -309,7 +344,7 @@ class DictionaryStore(
                 // Meanwhile one may have been deleted.
                 val dictionaries = used.filter { File(File(directory, it.id), ABOUT).isFile }
                 try {
-                    answer(words, key, dictionaries, language)
+                    answer(words, key, dictionaries, language, context)
                 } catch (e: IOException) {
                     failed(words, e)
                 } catch (e: SQLException) {
@@ -324,7 +359,7 @@ class DictionaryStore(
         return DictionaryAnswer(words, emptyList(), emptyList())
     }
 
-    private fun answer(words: String, key: String, dictionaries: List<Dictionary>, language: String?): DictionaryAnswer {
+    private fun answer(words: String, key: String, dictionaries: List<Dictionary>, language: String?, context: FoundWord?): DictionaryAnswer {
         val exact = dictionaries.flatMap { hits(it, key, itself = true) }
         // A dictionary that knows the forms of words helps all the others.
         val bases = LinkedHashSet<String>()
@@ -344,7 +379,44 @@ class DictionaryStore(
                 .sortedWith(compareBy({ dictionaries.indexOf(it.first) }, { part != null && it.second.grammar != part }))
             FoundEntry(word, entries.map { it.first.name to it.second })
         }.filter { it.entries.isNotEmpty() }.take(MOST_FOUND)
-        return DictionaryAnswer(words, found, if (found.isEmpty()) similar(key, dictionaries) else emptyList())
+        val phrases = if (context == null) emptyList() else phrases(key, context, dictionaries, language)
+        return DictionaryAnswer(words, found, if (found.isEmpty() && phrases.isEmpty()) similar(key, dictionaries) else emptyList(), phrases)
+    }
+
+    /** The phrases of several words in which the words of [context] stand, apart from [key] itself, which was looked up already. */
+    private fun phrases(key: String, context: FoundWord, dictionaries: List<Dictionary>, language: String?): List<FoundEntry> {
+        val known = HashMap<String, Set<String>>()
+        fun bases(word: String): Set<String> = known.getOrPut(word) {
+            buildSet {
+                add(word)
+                dictionaries.forEach { one -> hits(one, word, itself = false).mapTo(this) { wordKey(it.word) } }
+                // Only guesses, but the other words of the phrase have to be there as well.
+                if (mayBeEnglish(word, language)) addAll(englishFormBases(word))
+            }
+        }
+        val candidates = LinkedHashSet<Phrase>()
+        for (word in textWords(context.word)) for (base in bases(word.key)) dictionaries.forEach { one -> phrasesOf(one)[base]?.let(candidates::addAll) }
+        if (candidates.isEmpty()) return emptyList()
+        val tapped = context.at until context.at + context.word.length
+        return phrasesIn(context.sentence, tapped, candidates, ::bases).asSequence()
+            .filter { wordKey(it.phrase.headword) != key }
+            .mapNotNull { match ->
+                val entries = dictionaries.flatMap { one -> hits(one, wordKey(match.phrase.headword), itself = true).filter { it.word == match.phrase.headword } }
+                    .map { it.dictionary.name to meaning(it) }.filter { it.second.text.isNotEmpty() }
+                val range = match.start until match.end
+                entries.takeIf { it.isNotEmpty() }?.let { FoundEntry(match.phrase.headword, it, range, context.sentence.substring(match.start, match.end)) }
+            }
+            .take(MOST_PHRASES).toList()
+    }
+
+    private fun phrasesOf(dictionary: Dictionary): Map<String, List<Phrase>> = phrases.getOrPut(dictionary.id) {
+        val all = base(dictionary.id).prepare("SELECT DISTINCT word FROM entry WHERE word LIKE '% %'").use { it.all { getText(0) } }
+        val byWord = HashMap<String, MutableList<Phrase>>()
+        for (headword in all) {
+            val phrase = Phrase(headword, textWords(headword).map { it.key })
+            phrase.real.toSet().forEach { byWord.getOrPut(it) { ArrayList() } += phrase }
+        }
+        byWord
     }
 
     private fun meaning(hit: Hit): Meaning {
@@ -385,6 +457,7 @@ class DictionaryStore(
         const val MOST_BYTES = 8 * 1024 * 1024
         const val MOST_WORDS = 5
         const val MOST_FOUND = 8
+        const val MOST_PHRASES = 3
         const val MOST_SIMILAR = 5
         const val FAR = 4
         const val LITTLE_SPACE = 30L * 1024 * 1024

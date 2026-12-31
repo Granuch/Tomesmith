@@ -49,6 +49,12 @@ internal fun englishBases(key: String): List<String> {
     return bases.filter { it != key && it.isNotEmpty() }
 }
 
+/**
+ * The guesses of [englishBases] that change only the form of a word, as "kicked" from "kick", and not those that make
+ * another word of it, as "offer" from "off". For the other words of a phrase, where such a guess would find too much.
+ */
+internal fun englishFormBases(key: String): List<String> = englishBases(key).filter { partOfSpeech(key, it) != "adjective" }
+
 /** Whether [form] is made from [base] in a way that no rule explains. */
 internal fun isIrregular(form: String, base: String): Boolean = base in IRREGULAR[form].orEmpty()
 

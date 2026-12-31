@@ -20,3 +20,11 @@ These projects have nothing to do with Tomesmith, and every dictionary has its o
 ## Forms of words
 
 A book says “children” or “ran”, and a dictionary often knows only “child” and “run”. Tomesmith looks for the word as it is, then for the word that it is a form of. Some dictionaries bring a list of forms, and it helps all your other dictionaries too. For English there are rules and a list of irregular words in Tomesmith itself. When nothing is found, you see similar words, and they are called that.
+
+## Phrases
+
+A word often means something else in a phrase: “kick the bucket” is not about a bucket. When your dictionary has an entry of several words, Tomesmith finds it around the word that you look up, in its sentence, and shows it first. Other forms count (“kicked the bucket”), a word or two may stand between (“make his face out”), and words such as “one’s” or “someone” in the dictionary stand for any such word in the book (“made up his mind”). FreeDict has many thousands of such entries.
+
+## Whole sentences
+
+Under the meaning, Tomesmith can show the whole sentence in your language, with the word marked in both. It translates without internet, with the models that Firefox uses. Download one pair of languages in Settings, “Sentence translation”; it comes from Mozilla, only after your tap, and takes about 20 to 45 MB. A model translates the sentence, not a phrase as a whole: “kicked the bucket” may come out word for word, which is why the dictionary stands above it. Models are not a part of a backup.
