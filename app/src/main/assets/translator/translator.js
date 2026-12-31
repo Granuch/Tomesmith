@@ -34,7 +34,12 @@ async function start() {
   const wasm = await bytes("engine.wasm");
   return new Promise((resolve, reject) => {
     const module = loadBergamot({
-      wasmBinary: wasm.buffer,
+      // The script of Firefox compiles at once, which older engines (Android 13) allow only in a worker for anything
+      // larger than 4 KB. Compiled here without waiting, it works everywhere.
+      instantiateWasm(imports, receive) {
+        WebAssembly.instantiate(wasm, imports).then((result) => receive(result.instance, result.module), reject);
+        return {};
+      },
       print() {},
       printErr() {},
       onAbort(why) { reject(new Error(`The engine stopped: ${why}`)); },
