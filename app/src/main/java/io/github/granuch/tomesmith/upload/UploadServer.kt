@@ -283,18 +283,30 @@ class UploadServer(
 
         /** For the handshake and the head together. */
         const val HEAD_LIMIT_MS = 20_000L
+    }
+}
 
-        fun bind(address: Inet4Address, ports: List<Int>, create: () -> ServerSocket): ServerSocket {
-            for (port in ports) {
-                try {
-                    return create().apply { bind(InetSocketAddress(address, port), 16) }
-                } catch (e: BindException) {
-                    if (port == 0) throw e
-                }
+/**
+ * A door at the first of [ports] that is free. The first one gets [patienceMs]: when the server was closed a moment
+ * ago, its port can still be occupied, and the address that the user has typed should stay the same.
+ */
+internal fun bind(address: Inet4Address, ports: List<Int>, patienceMs: Long = 300, create: () -> ServerSocket): ServerSocket {
+    val until = System.nanoTime() + patienceMs * 1_000_000
+    for (port in ports) {
+        while (true) {
+            val door = create()
+            try {
+                door.bind(InetSocketAddress(address, port), 16)
+                return door
+            } catch (e: BindException) {
+                door.close()
+                if (port == 0) throw e
             }
-            error("Never reached")
+            if (port != ports.first() || System.nanoTime() >= until) break
+            Thread.sleep(10)
         }
     }
+    throw BindException("None of the ports $ports is free")
 }
 
 /** Only the last part, without signs that nobody sees. It becomes a title, never a path. */
