@@ -776,4 +776,24 @@
     <string name="translation_sentence">In this sentence</string>
     <string name="translation_working">Translating…</string>
     <string name="translation_failed">This sentence could not be translated.</string>
+    <string name="repeat">Repeat</string>
+    <string name="repeat_left">%1$d left</string>
+    <string name="repeat_show">Show the meaning</string>
+    <string name="repeat_forgot">Forgot</string>
+    <string name="repeat_hard">Hard</string>
+    <string name="repeat_know">Know</string>
+    <string name="repeat_no_meaning">No meaning was kept for this word. You can write your own in the list of words.</string>
+    <string name="repeat_done">That is all for today.</string>
+    <string name="repeat_nothing">Nothing to repeat today.</string>
+    <string name="repeat_done_count">Answered today: %1$d</string>
+    <string name="words_repeat">Repeat %1$d</string>
+    <string name="words_repeat_about">Words come again after a day, then after a few days, and after ever longer pauses the better you know them.</string>
+    <string name="words_nothing_due">Nothing to repeat today.</string>
+    <string name="words_next_due">Nothing to repeat today. The next words come on %1$s.</string>
+    <string name="words_anki">Export for Anki</string>
+    <string name="words_anki_share">Share the file</string>
+    <string name="words_anki_save">Save the file</string>
+    <string name="words_anki_working">Preparing the file…</string>
+    <string name="words_anki_saved">Saved. In Anki choose File, Import, and this file.</string>
+    <string name="words_anki_not_saved">The file could not be saved.</string>
 </resources>

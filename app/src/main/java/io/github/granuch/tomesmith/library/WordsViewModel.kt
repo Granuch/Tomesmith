@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.library
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.folded
@@ -7,6 +8,11 @@ import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
 import io.github.granuch.tomesmith.data.WordEntity
+import io.github.granuch.tomesmith.data.WordReviewEntity
+import io.github.granuch.tomesmith.translation.Translated
+import io.github.granuch.tomesmith.translation.TranslationException
+import io.github.granuch.tomesmith.translation.Translator
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -27,13 +33,37 @@ fun List<BookWord>.only(query: String): List<BookWord> {
     }
 }
 
-class WordsViewModel(library: LibraryDao, notes: NotesDao) : ViewModel() {
-    /** The newest one first. Null until the data has arrived. */
-    val state: StateFlow<List<BookWord>?> = combine(notes.words(), library.booksWithWords(), library.books()) { words, books, here ->
-        val known = books.associateBy { it.id }
-        val ids = here.mapTo(HashSet()) { it.id }
-        words.mapNotNull { word -> known[word.bookId]?.let { BookWord(word, it, it.id in ids) } }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+/** All words with their books, the newest one first. */
+fun bookWords(library: LibraryDao, notes: NotesDao): Flow<List<BookWord>> = combine(notes.words(), library.booksWithWords(), library.books()) { words, books, here ->
+    val known = books.associateBy { it.id }
+    val ids = here.mapTo(HashSet()) { it.id }
+    words.mapNotNull { word -> known[word.bookId]?.let { BookWord(word, it, it.id in ids) } }
+}
+
+/** The words, and how the repetition of each of them went until now, by the number of the word. */
+data class WordsState(val words: List<BookWord>, val reviews: Map<Long, WordReviewEntity>)
+
+class WordsViewModel(library: LibraryDao, notes: NotesDao, private val translator: Translator) : ViewModel() {
+    /** Null until the data has arrived. */
+    val state: StateFlow<WordsState?> = combine(bookWords(library, notes), notes.reviews()) { words, reviews -> WordsState(words, reviews.associateBy { it.wordId }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * [words] as a file for Anki, with their sentences translated where there is a model. A sentence that cannot be
+     * translated is left out, and the card is made without it.
+     */
+    suspend fun forAnki(words: List<BookWord>): String {
+        val translations = HashMap<Long, Translated>()
+        for (item in words) {
+            val word = item.word
+            try {
+                translator.translate(item.book.language, word.sentence, word.foundAt, word.foundAt + word.foundLength)?.let { translations[word.id] = it }
+            } catch (e: TranslationException) {
+                Log.w("WordsViewModel", "A sentence was not translated for Anki", e)
+            }
+        }
+        return wordsForAnki(words, translations)
+    }
 }
 
 /** The page of one word. */

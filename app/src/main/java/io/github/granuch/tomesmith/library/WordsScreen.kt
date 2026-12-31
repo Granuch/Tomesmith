@@ -1,6 +1,9 @@
 package io.github.granuch.tomesmith.library
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +26,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,10 +37,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -48,17 +55,33 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.WordEntity
+import io.github.granuch.tomesmith.data.WordReviewEntity
 import io.github.granuch.tomesmith.dictionary.DictionaryAnswer
 import io.github.granuch.tomesmith.reader.LookUpPanel
+import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.ScreenHeader
 import io.github.granuch.tomesmith.ui.dateOf
+import io.github.granuch.tomesmith.ui.shareFile
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
-/** The words that were looked up, like a dictionary of one's own. [tabs] lead to the quotes. */
+/**
+ * The words that were looked up, like a dictionary of one's own. [tabs] lead to the quotes. [onRepeat] repeats the
+ * words of today among those that the search finds; [forAnki] makes a file of the words that are shown.
+ */
 @Composable
-fun WordsScreen(all: List<BookWord>, onChoose: (Long) -> Unit, tabs: @Composable () -> Unit, contentPadding: PaddingValues) {
+fun WordsScreen(
+    state: WordsState,
+    onChoose: (Long) -> Unit,
+    onRepeat: (query: String) -> Unit,
+    forAnki: suspend (List<BookWord>) -> String,
+    tabs: @Composable () -> Unit,
+    contentPadding: PaddingValues,
+) {
+    val all = state.words
     val direction = LocalLayoutDirection.current
     val query = rememberTextFieldState()
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -69,11 +92,75 @@ fun WordsScreen(all: List<BookWord>, onChoose: (Long) -> Unit, tabs: @Composable
         if (searching) SearchRow(query, stringResource(R.string.words_search), onClose = { searching = false }) else Row(verticalAlignment = Alignment.CenterVertically) {
             ScreenHeader(stringResource(R.string.words), Modifier.weight(1f).padding(start = 20.dp), if (shown.isNotEmpty()) shown.size.toString() else null)
             if (all.isNotEmpty()) MenuButton(R.drawable.ic_search, R.string.words_search, { searching = true })
+            if (all.isNotEmpty()) AnkiButton(shown, forAnki)
         }
         tabs()
+        if (shown.isNotEmpty()) RepeatRow(shown, state.reviews) { onRepeat(wanted) }
         if (shown.isEmpty()) Text(stringResource(if (all.isEmpty()) R.string.no_words else R.string.search_nothing), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
             items(shown, key = { it.word.id }) { item -> WordRow(item) { onChoose(item.word.id) } }
+        }
+    }
+}
+
+/** How many of the [shown] words come today, and a button to repeat them; or when the next ones come. */
+@Composable
+private fun RepeatRow(shown: List<BookWord>, reviews: Map<Long, WordReviewEntity>, onRepeat: () -> Unit) {
+    val zone = ZoneId.systemDefault()
+    // Once for the screen: a new day comes only with a new look at the list.
+    val now = remember(shown, reviews) { System.currentTimeMillis() }
+    val due = remember(shown, reviews, now) { shown.count { isDue(reviews[it.word.id], now, zone) } }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
+        if (due > 0) {
+            ActionButton(stringResource(R.string.words_repeat, due), onRepeat)
+            Text(stringResource(R.string.words_repeat_about), color = muted, style = MaterialTheme.typography.bodySmall)
+        } else {
+            val next = shown.mapNotNull { reviews[it.word.id]?.dueAt }.minOrNull()
+            val text = next?.let { stringResource(R.string.words_next_due, dateOf(Instant.ofEpochMilli(it).atZone(zone).toLocalDate())) } ?: stringResource(R.string.words_nothing_due)
+            Text(text, color = muted)
+        }
+    }
+    HorizontalDivider()
+}
+
+/** Hands [shown] to Anki as a file, or saves it. Translating the sentences can take some seconds, so a window says that it is working. */
+@Composable
+private fun AnkiButton(shown: List<BookWord>, forAnki: suspend (List<BookWord>) -> String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var choosing by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PLAIN_TEXT)) { target ->
+        if (target != null) scope.launch {
+            working = true
+            val saved = try {
+                writeExport(context, target, forAnki(shown))
+            } finally {
+                working = false
+            }
+            Toast.makeText(context, if (saved) R.string.words_anki_saved else R.string.words_anki_not_saved, Toast.LENGTH_LONG).show()
+        }
+    }
+    if (working) {
+        AlertDialog(onDismissRequest = {}, confirmButton = {}, text = { Text(stringResource(R.string.words_anki_working), color = MaterialTheme.colorScheme.onSurface) })
+    }
+    Box {
+        MenuButton(R.drawable.ic_share, R.string.words_anki, { choosing = true })
+        DropdownMenu(choosing, onDismissRequest = { choosing = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.words_anki_share)) }, onClick = {
+                choosing = false
+                scope.launch {
+                    working = true
+                    val text = try {
+                        forAnki(shown)
+                    } finally {
+                        working = false
+                    }
+                    shareFile(context, R.string.words_anki_not_saved) { folder -> File(folder, ANKI_FILE).apply { writeText(text) } to PLAIN_TEXT }
+                }
+            })
+            DropdownMenuItem(text = { Text(stringResource(R.string.words_anki_save)) }, onClick = { choosing = false; saver.launch(ANKI_FILE) })
         }
     }
 }
@@ -96,7 +183,7 @@ private fun WordRow(item: BookWord, onClick: () -> Unit) {
 
 /** The sentence, with the word standing out. */
 @Composable
-private fun marked(word: WordEntity): AnnotatedString {
+internal fun marked(word: WordEntity): AnnotatedString {
     val style = SpanStyle(MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
     return buildAnnotatedString {
         append(word.sentence.substring(0, word.foundAt))
