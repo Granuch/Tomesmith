@@ -70,9 +70,11 @@ fun RepetitionScreen(state: RepetitionState, onShow: () -> Unit, onAnswer: (Reca
             } else {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     val wide = Modifier.weight(1f).heightIn(min = 48.dp)
-                    OutlinedButton({ onAnswer(Recall.FORGOT) }, wide, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.repeat_forgot), maxLines = 1) }
-                    OutlinedButton({ onAnswer(Recall.HARD) }, wide, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.repeat_hard), maxLines = 1) }
-                    Button({ onAnswer(Recall.KNOW) }, wide, shape = MaterialTheme.shapes.small) { Text(stringResource(R.string.repeat_know), maxLines = 1) }
+                    // Three in a row leave little room with a large font: less space inside, so that the words stay whole.
+                    val inside = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                    OutlinedButton({ onAnswer(Recall.FORGOT) }, wide, shape = MaterialTheme.shapes.small, contentPadding = inside) { Text(stringResource(R.string.repeat_forgot), maxLines = 1) }
+                    OutlinedButton({ onAnswer(Recall.HARD) }, wide, shape = MaterialTheme.shapes.small, contentPadding = inside) { Text(stringResource(R.string.repeat_hard), maxLines = 1) }
+                    Button({ onAnswer(Recall.KNOW) }, wide, shape = MaterialTheme.shapes.small, contentPadding = inside) { Text(stringResource(R.string.repeat_know), maxLines = 1) }
                 }
             }
         }
