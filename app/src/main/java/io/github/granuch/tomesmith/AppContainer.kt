@@ -35,6 +35,9 @@ import io.github.granuch.tomesmith.settings.RELEASED_APP
 import io.github.granuch.tomesmith.settings.SettingsStore
 import io.github.granuch.tomesmith.settings.installedVersion
 import io.github.granuch.tomesmith.settings.latestRelease
+import io.github.granuch.tomesmith.translation.TranslationCatalog
+import io.github.granuch.tomesmith.translation.TranslationStore
+import io.github.granuch.tomesmith.translation.Translator
 import io.github.granuch.tomesmith.update.AppUpdater
 import io.github.granuch.tomesmith.update.Downloads
 import io.github.granuch.tomesmith.update.Greeter
@@ -88,6 +91,10 @@ class AppContainer(private val context: Context) {
     val opener = BookOpener(library, settings, access, ownBooks, fb2, epub, File(context.cacheDir, "reader"))
     val dictionaries = DictionaryStore(scope, File(context.filesDir, "dictionaries"), settings)
     val fonts = FontStore(context.assets, context.contentResolver, File(context.filesDir, "fonts"))
+    val translations by lazy {
+        TranslationStore(scope, File(context.filesDir, "translation"), TranslationCatalog.parse(context.assets.open("translator/catalog.json").use { it.readBytes().decodeToString() }))
+    }
+    val translator by lazy { Translator(context, translations) }
     val transfer = ProgressTransfer(library, reading, opener)
     val series = SeriesFinder(library, opener)
     val search = BookSearch(library, opener)

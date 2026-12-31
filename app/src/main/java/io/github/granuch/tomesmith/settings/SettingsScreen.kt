@@ -51,6 +51,7 @@ fun SettingsScreen(
     backup: @Composable () -> Unit,
     catalog: @Composable () -> Unit,
     onDictionaries: () -> Unit,
+    onTranslation: () -> Unit,
     /** Null when there is no other reader to take the progress from. */
     transfer: (@Composable () -> Unit)?,
 ) {
@@ -96,6 +97,8 @@ fun SettingsScreen(
         Text(stringResource(R.string.dictionaries_settings), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         ActionButton(stringResource(R.string.dictionaries_open), onDictionaries)
+        Spacer(Modifier.height(8.dp))
+        ActionButton(stringResource(R.string.translation_open), onTranslation)
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         SectionTitle(stringResource(R.string.settings_about))

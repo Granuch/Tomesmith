@@ -28,7 +28,7 @@ Android 13 or later
 <tr><td><b>Keeps order</b></td><td>Authors, genres, status and shelves of your own. Series with a page for each and the next volume one tap away. Favorites with a star. One search looks into the text of all books. Wrong titles, authors and covers can be corrected without changing the file, also with the help of an open catalogue</td></tr>
 <tr><td><b>Feels like a book</b></td><td>Fonts, spacing, margins and four page colors, for all books or for one. Warmer light in the evening. Pages turn by themselves at your own speed when you like. The number of the page and of all pages below the text, or whatever else you want to see there. You choose what a tap on every part of the page does. Footnotes open over the page, one tap leads back after a jump, and pictures open on the whole screen</td></tr>
 <tr><td><b>Remembers</b></td><td>What you thought of a book: a rating from 1 to 10 and a short review. Bookmarks, quotes in four colors and your own notes, all of them searchable. Quotes can be shared as text or as a picture, or saved as Markdown. Words that you look up are kept with their sentence</td></tr>
-<tr><td><b>Explains words</b></td><td>With <a href="docs/DICTIONARIES.md">dictionaries that you add</a>, without internet, and also when the book has another form of the word. Or with any dictionary or translator on your phone</td></tr>
+<tr><td><b>Explains words</b></td><td>With <a href="docs/DICTIONARIES.md">dictionaries that you add</a>, without internet, and also when the book has another form of the word. Phrases such as “kicked the bucket” are found by themselves, and the whole sentence can be translated into your language without internet. Or with any dictionary or translator on your phone</td></tr>
 <tr><td><b>Counts honestly</b></td><td>Time by day, week, month and year, and how long every book took. Your speed, a calendar, when you will probably finish, and a shelf with the books of every year. No goals and no streaks</td></tr>
 <tr><td><b>Gets books easily</b></td><td>From a folder, from other apps, or from any browser in the same Wi-Fi</td></tr>
 <tr><td><b>Loses nothing</b></td><td>A backup every day into a folder of your choice, together with the books that only the app has. Progress can be taken over from FBReader</td></tr>
@@ -36,7 +36,7 @@ Android 13 or later
 
 ## Your data stays yours
 
-Everything is stored on the phone. Tomesmith goes online by itself for one thing only: at most once a day it asks GitHub whether there is a new version. GitHub learns nothing about you or your books, only the internet address of the phone, as every website does, and you can switch it off in the settings. Everything else waits for your tap: a new version is downloaded only when you want it, the title of a book, or a few words from it, goes to a catalogue only when you look it up, and Tomesmith listens in your Wi-Fi only while you receive books. Books are never changed, and nothing is deleted unless you do it.
+Everything is stored on the phone. Tomesmith goes online by itself for one thing only: at most once a day it asks GitHub whether there is a new version. GitHub learns nothing about you or your books, only the internet address of the phone, as every website does, and you can switch it off in the settings. Everything else waits for your tap: a new version or a translation model is downloaded only when you want it, the title of a book, or a few words from it, goes to a catalogue only when you look it up, and Tomesmith listens in your Wi-Fi only while you receive books. Books are never changed, and nothing is deleted unless you do it.
 
 ## Install
 
@@ -55,4 +55,4 @@ Later versions come from the app itself: a small sign in the library tells that 
 
 ## License
 
-Tomesmith is free software under the [GNU General Public License, version 3](LICENSE). The fonts Fira Sans Condensed, Literata, PT Serif and PT Sans are under the [SIL Open Font License](app/src/main/assets/licenses).
+Tomesmith is free software under the [GNU General Public License, version 3](LICENSE). The fonts Fira Sans Condensed, Literata, PT Serif and PT Sans are under the [SIL Open Font License](app/src/main/assets/licenses). The translation engine and models of [Mozilla](https://github.com/mozilla/translations) are under the [Mozilla Public License 2.0](app/src/main/assets/licenses/MPL-2.0.txt).

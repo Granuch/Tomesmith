@@ -20,8 +20,14 @@ class TooLargeException : IOException("The file is too large")
 
 class NoSpaceException : IOException("There is not enough free space")
 
-/** Loads what belongs to a release, see [isOurs], and nothing else. Nothing about the user or the phone goes along. */
-class Downloads(private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }) {
+/**
+ * Loads only from addresses that [allowed] accepts, by default what belongs to a release, see [isOurs]. Its second
+ * argument tells whether the server led there. Nothing about the user or the phone goes along.
+ */
+class Downloads(
+    private val allowed: (URL, Boolean) -> Boolean = ::isOurs,
+    private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+) {
     /** A short text. Throws [IOException] when it is not there or longer than [limit] bytes. */
     suspend fun text(address: String, limit: Int): String = load(address) { connection ->
         val data = connection.inputStream.use { it.readNBytes(limit + 1) }
@@ -31,7 +37,7 @@ class Downloads(private val open: (URL) -> HttpURLConnection = { it.openConnecti
 
     /**
      * Writes a file of at most [limit] bytes into [target]. [progress] hears how much of it is there and how much there will
-     * be, when GitHub tells. Throws [IOException] when not everything has come; what is in [target] then is worth nothing.
+     * be, when the server tells. Throws [IOException] when not everything has come; what is in [target] then is worth nothing.
      */
     suspend fun file(address: String, target: File, limit: Long, progress: (loaded: Long, total: Long?) -> Unit) = load(address) { connection ->
         val total = connection.contentLengthLong.takeIf { it >= 0 }
@@ -83,12 +89,12 @@ class Downloads(private val open: (URL) -> HttpURLConnection = { it.openConnecti
         throw e
     }
 
-    /** Follows GitHub to the place where it keeps the file, but not to any other. */
+    /** Follows the server to the place where it keeps the file, but only to one that is [allowed]. */
     private fun connect(address: String, current: AtomicReference<HttpURLConnection>): HttpURLConnection {
         var url = URL(address)
         repeat(MAX_STEPS) { step ->
             // Never the whole address: the one of the store has a key in it.
-            if (!isOurs(url, led = step > 0)) throw IOException("Nothing is loaded from ${url.protocol}://${url.host}")
+            if (!allowed(url, step > 0)) throw IOException("Nothing is loaded from ${url.protocol}://${url.host}")
             val connection = open(url)
             current.getAndSet(connection)?.disconnect()
             connection.instanceFollowRedirects = false
@@ -100,11 +106,11 @@ class Downloads(private val open: (URL) -> HttpURLConnection = { it.openConnecti
             connection.setRequestProperty("Accept-Encoding", "identity")
             when (val status = connection.responseCode) {
                 HttpURLConnection.HTTP_OK -> return connection
-                301, 302, 303, 307, 308 -> url = URL(url, connection.getHeaderField("Location") ?: throw IOException("GitHub leads nowhere"))
+                301, 302, 303, 307, 308 -> url = URL(url, connection.getHeaderField("Location") ?: throw IOException("${url.host} leads nowhere"))
                 else -> throw IOException("${url.host} answered $status")
             }
         }
-        throw IOException("GitHub leads from one place to another")
+        throw IOException("The server leads from one place to another")
     }
 
     private companion object {

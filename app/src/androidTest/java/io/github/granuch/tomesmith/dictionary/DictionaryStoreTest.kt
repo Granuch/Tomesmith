@@ -2,6 +2,7 @@ package io.github.granuch.tomesmith.dictionary
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.granuch.tomesmith.book.FoundWord
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -180,5 +181,31 @@ class DictionaryStoreTest {
         assertEquals(1, found("house").size)
         assertTrue(folder.parentFile!!.walk().none { it.path.contains("evil", ignoreCase = true) })
         assertNotEquals("Evil", runBlocking { store.all.first() }.single().id)
+    }
+
+    private fun inSentence(word: String, sentence: String) = runBlocking { store.look(word, "en", FoundWord(word, sentence, sentence.indexOf(word))) }!!
+
+    @Test
+    fun phrasesAroundTheWordComeFirst() {
+        val words = listOf("bucket" to "ведро", "kick" to "пинать", "kick the bucket" to "умереть", "make up one's mind" to "решиться", "make up" to "мириться", "mind" to "ум")
+        assertNull(add(chosen(zip(files("Phrases", words)))))
+        val sentence = "Old Tom kicked the bucket last winter."
+        val bucket = inSentence("bucket", sentence)
+        assertEquals(listOf("kick the bucket"), bucket.phrases.map { it.word })
+        assertEquals("kicked the bucket", bucket.phrases.single().inText)
+        assertEquals(sentence.indexOf("kicked") until sentence.indexOf(" last"), bucket.phrases.single().inSentence)
+        assertEquals("умереть", bucket.first!!.short)
+        assertEquals("The word itself is still there", listOf("bucket"), bucket.found.map { it.word })
+        assertEquals("Longest first", listOf("make up one's mind", "make up"), inSentence("made", "He made up his mind at once.").phrases.map { it.word })
+        assertEquals("Without its sentence only the word", emptyList<FoundEntry>(), look("bucket", "en")!!.phrases)
+        val selected = inSentence("make up", "They make up after every quarrel.")
+        assertEquals("A selected phrase is not shown twice", listOf("make up"), selected.phrases.map { it.word } + selected.found.map { it.word })
+        assertEquals(emptyList<FoundEntry>(), inSentence("bucket", "The bucket was empty.").phrases)
+        val kickedOff = "They kicked off the season."
+        assertEquals(emptyList<FoundEntry>(), inSentence("kicked", kickedOff).phrases)
+        // A newer version of the dictionary takes the place of the old one, with its phrases.
+        assertNull(add(chosen(zip(files("Phrases", words.map { if (it.first == "kick the bucket") it.first to "скончаться" else it } + ("kick off" to "начать"))))))
+        assertEquals("скончаться", inSentence("bucket", sentence).first!!.short)
+        assertEquals(listOf("kick off"), inSentence("kicked", kickedOff).phrases.map { it.word })
     }
 }
